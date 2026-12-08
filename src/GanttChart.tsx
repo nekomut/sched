@@ -137,7 +137,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                           <button
                             type="button"
                             onClick={() => onSelect(task)}
-                            className="absolute top-[1px] h-3.5 flex items-center gap-1 text-[9px] text-gray-600 whitespace-nowrap hover:brightness-110"
+                            className="absolute top-[1px] h-3.5 flex items-center gap-0 text-[9px] text-gray-600 whitespace-nowrap hover:brightness-110"
                             style={{ left: `${mLeft}%`, transform: 'translateX(-0.5em)' }}
                             title={`${task.name} (${task.start}) マイルストーン`}
                           >
