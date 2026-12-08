@@ -95,7 +95,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                 const isToday = formatDate(d) === formatDate(today)
                 const label = dayHeaderLabel(d, totalDays)
                 return (
-                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-[2px]` : 'overflow-hidden text-center'} text-[10px] leading-tight py-0 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 25 }}>
+                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-[2px]` : 'overflow-hidden text-center'} text-[9px] leading-tight py-0 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 23 }}>
                     <div>{label.date}</div>
                     <div>{label.weekday}</div>
                   </div>
