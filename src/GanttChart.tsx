@@ -2,7 +2,7 @@ import { Fragment, useMemo } from 'react'
 import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
 
 const ROW_H = 18 // 文字(上)+細いバー(5px)の高さ
-const CD_H = 6 // カウントダウン(バー下に改行表示)を含む行の追加高
+const CD_H = 8 // カウントダウン(タスク名の直下に改行表示)を含む行の追加高
 // 週(日曜終わり=月曜の左側)の区切り線は濃く、日の区切りは薄く(bcdbと同様)
 const gridLine = (d: Date) => (d.getDay() === 1 ? 'border-l border-gray-600' : 'border-l border-gray-300')
 
@@ -20,10 +20,10 @@ const KIND_TEXT: Record<DayKind, string> = {
   holiday: 'text-red-600',
 }
 
-// カウントダウンはバー/◆の下に改行して表示
-function CountdownText({ left, shift, text }: { left: string; shift?: string; text: string }) {
+// カウントダウンはタスク名の直下に改行して表示
+function CountdownText({ left, top, shift, text }: { left: string; top: number; shift?: string; text: string }) {
   return (
-    <span className="absolute top-[15px] text-[8px] leading-none font-bold text-amber-600 whitespace-nowrap pointer-events-none" style={{ left, transform: shift ? `translateX(${shift})` : undefined }}>
+    <span className="absolute text-[8px] leading-none font-bold text-amber-600 whitespace-nowrap pointer-events-none" style={{ left, top, transform: shift ? `translateX(${shift})` : undefined }}>
       {text}
     </span>
   )
@@ -144,26 +144,28 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                             <span className="shrink-0" style={{ color: task.color }}>◆</span>
                             <span>{task.name}</span>
                           </button>
-                          {cd && <CountdownText left={`${mLeft}%`} shift="-0.5em" text={cd} />}
+                          {cd && <CountdownText left={`${mLeft}%`} top={13} shift="-0.5em" text={cd} />}
                           </Fragment>
                         )
                       )
                     }
                     const layout = barLayout(task, start, totalDays)
                     if (!layout) return null
+                    // 行内にカウントダウンがあれば、バーを下げて「タスク名→カウントダウン→バー」の順に積む
+                    const barTop = row.some(t => countdownLabel(t, now)) ? 10 + CD_H : 10
                     // バーは細くし、タスク名はバーの上辺の上に左揃えで表示する
                     return (
                       <Fragment key={task.id}>
                       <button
                         type="button"
                         onClick={() => onSelect(task)}
-                        className="absolute top-[10px] h-[5px] rounded-sm border border-gray-600 hover:brightness-110"
-                        style={{ left: `${layout.left}%`, width: `${layout.width}%`, backgroundColor: task.color, minWidth: 4 }}
+                        className="absolute h-[5px] rounded-sm border border-gray-600 hover:brightness-110"
+                        style={{ top: barTop, left: `${layout.left}%`, width: `${layout.width}%`, backgroundColor: task.color, minWidth: 4 }}
                         title={`${task.name} (${task.start.replace('T', ' ')} 〜 ${task.end.replace('T', ' ')})`}
                       >
-                        <span className="absolute left-0 bottom-full mb-px whitespace-nowrap text-[8px] leading-none text-left text-gray-900">{task.name}</span>
+                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}</span>
                       </button>
-                      {cd && <CountdownText left={`${layout.left}%`} text={cd} />}
+                      {cd && <CountdownText left={`${layout.left}%`} top={barTop - 9} text={cd} />}
                       </Fragment>
                     )
                   })}
