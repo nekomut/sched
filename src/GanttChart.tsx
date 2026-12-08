@@ -152,7 +152,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                     }
                     const layout = barLayout(task, start, totalDays)
                     if (!layout) return null
-                    // 短いバーはバー内に文字が入らないため、bcdbと同様にバーの外へ表示
+                    // 短いバーは文字がバー内に収まらないため、バーの左端に揃えてはみ出して表示(bcdbと同様)
                     const isShort = layout.width < SHORT_BAR_PERCENT
                                     return (
                       <Fragment key={task.id}>
@@ -164,7 +164,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                         title={`${task.name} (${task.start.replace('T', ' ')} 〜 ${task.end.replace('T', ' ')})`}
                       >
                         {isShort ? (
-                          <span className={`absolute top-0 h-full flex items-center whitespace-nowrap text-gray-900 px-0.5 left-full`}>
+                          <span className="absolute left-0 top-0 h-full flex items-center whitespace-nowrap text-gray-900 px-0.5">
                             {task.name}
                           </span>
                         ) : (
