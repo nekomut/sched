@@ -319,9 +319,9 @@ describe('formatTaskDateTime(一覧表示用)', () => {
 
 describe('日時を表示オプション', () => {
   it('dateRangeLabel: 期間は 開始〜終了、マイルストーンは開始のみ', () => {
-    expect(dateRangeLabel(t({ start: '2026-12-08', end: '2026-12-14' }))).toBe('12.08〜12.14')
-    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T18:30' }))).toBe('12.08 09:00〜12.08 18:30')
-    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T09:00' }))).toBe('12.08 09:00')
+    expect(dateRangeLabel(t({ start: '2026-12-08', end: '2026-12-14' }))).toBe('12/08〜12/14')
+    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T18:30' }))).toBe('12/08 09:00〜12/08 18:30')
+    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T09:00' }))).toBe('12/08 09:00')
   })
   it('TSVのshowDate列を往復でき、無い旧形式はfalse扱い', () => {
     const tasks = [t({ showDate: true }), t({ id: 'b', showDate: false })]

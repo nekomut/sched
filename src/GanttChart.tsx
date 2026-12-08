@@ -142,7 +142,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                             title={`${task.name} (${task.start}) マイルストーン`}
                           >
                             <span className="shrink-0" style={{ color: task.color }}>◆</span>
-                            <span>{task.name}{task.showDate && <span className="ml-1 text-gray-500">{dateRangeLabel(task)}</span>}</span>
+                            <span>{task.name}{task.showDate && <span className="ml-1 text-[7px] text-gray-500">{dateRangeLabel(task)}</span>}</span>
                           </button>
                           {cd && <CountdownText left={`${mLeft}%`} top={13} shift="-0.5em" text={cd} />}
                           </Fragment>
@@ -163,7 +163,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                         style={{ top: barTop, left: `${layout.left}%`, width: `${layout.width}%`, backgroundColor: task.color, minWidth: 4 }}
                         title={`${task.name} (${task.start.replace('T', ' ')} 〜 ${task.end.replace('T', ' ')})`}
                       >
-                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}{task.showDate && <span className="ml-1 text-gray-500">{dateRangeLabel(task)}</span>}</span>
+                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}{task.showDate && <span className="ml-1 text-[7px] text-gray-500">{dateRangeLabel(task)}</span>}</span>
                       </button>
                       {cd && <CountdownText left={`${layout.left}%`} top={barTop - 9} text={cd} />}
                       </Fragment>

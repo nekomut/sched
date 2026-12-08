@@ -38,7 +38,7 @@ export const formatTaskDateTime = (s: string): string =>
 
 // ガントのタスク名に併記する日時。期間は「開始〜終了」、マイルストーン(開始=終了)は開始のみ
 export const dateRangeLabel = (t: { start: string; end: string }): string => {
-  const f = (s: string) => formatTaskDateTime(s).slice(3).replaceAll('/', '.') // 年(YY/)を除き、ガントは MM.DD 表記
+  const f = (s: string) => formatTaskDateTime(s).slice(3) // 年(YY/)を除く
   return t.start === t.end ? f(t.start) : `${f(t.start)}〜${f(t.end)}`
 }
 
