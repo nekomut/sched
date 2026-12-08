@@ -68,10 +68,11 @@ export default function App() {
     const next = { ...range, [which]: d }
     if (next.start <= next.end) setRange(next)
   }
-  const resetRange = () => {
-    const d = defaultRange(tasks, today)
+  const fitRange = (list: Task[]) => {
+    const d = defaultRange(list, today)
     setRange({ start: d.start, end: new Date(d.end.getFullYear(), d.end.getMonth(), d.end.getDate(), 23, 59) })
   }
+  const resetRange = () => fitRange(tasks)
   const categories = useMemo(() => [...new Set(tasks.map(t => t.category.trim()).filter(Boolean))], [tasks])
 
   const save = (task: Task) => {
@@ -91,7 +92,10 @@ export default function App() {
   const importTsv = async (file: File) => {
     try {
       const imported = tsvToTasks(await file.text())
-      if (tasks.length === 0 || confirm(`現在の${tasks.length}件を置き換えて${imported.length}件をインポートしますか？`)) setTasks(imported)
+      if (tasks.length === 0 || confirm(`現在の${tasks.length}件を置き換えて${imported.length}件をインポートしますか？`)) {
+        setTasks(imported)
+        fitRange(imported) // 復元したタスクが表示期間外にならないよう、全体表示にする
+      }
     } catch (e) {
       alert(`インポートに失敗しました: ${(e as Error).message}`)
     }
