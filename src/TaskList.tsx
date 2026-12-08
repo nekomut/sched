@@ -44,12 +44,12 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
         <table className="w-full text-xs">
           <thead className="bg-gray-100 text-[10px] text-gray-600">
             <tr>
-              <th className="text-left font-semibold px-2 py-1">名前</th>
-              <th className="text-left font-semibold px-2 py-1">分類</th>
-              <th className="text-left font-semibold px-2 py-1">開始日</th>
-              <th className="text-left font-semibold px-2 py-1">終了日</th>
-              <th className="text-left font-semibold px-2 py-1">期間</th>
-              <th className="text-left font-semibold px-2 py-1">残り</th>
+              <th className="text-left font-semibold px-1 py-1 w-full">名前</th>
+              <th className="text-left font-semibold px-1 py-1 whitespace-nowrap">分類</th>
+              <th className="text-left font-semibold px-1 py-1 w-1">開始日</th>
+              <th className="text-left font-semibold px-1 py-1 w-1">終了日</th>
+              <th className="text-right font-semibold px-1 py-1 whitespace-nowrap">期間</th>
+              <th className="text-right font-semibold px-1 py-1 whitespace-nowrap">残り</th>
             </tr>
           </thead>
           <tbody>
@@ -62,11 +62,11 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
             )}
             {sortTasks(tasks).map(t => (
               <tr key={t.id} onClick={() => onSelect(t)} className="border-t border-gray-100 cursor-pointer hover:bg-gray-50">
-                <td className="px-2 py-1">
-                  <span className="inline-block w-2.5 h-2.5 rounded-sm mr-2 align-middle" style={{ backgroundColor: t.color }} />
+                <td className="px-1 py-1">
+                  <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style={{ backgroundColor: t.color }} />
                   {t.name}
                 </td>
-                <td className="px-2 py-1 text-gray-600">
+                <td className="px-1 py-1 whitespace-nowrap text-gray-600">
                   {t.category}
                   {t.oneRow && (
                     // 1行表示のアイコン(横に並んだ2本のバー)
@@ -77,10 +77,10 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
                     </svg>
                   )}
                 </td>
-                <td className="px-2 py-1 tabular-nums">{formatTaskDateTime(t.start)}</td>
-                <td className="px-2 py-1 tabular-nums">{formatTaskDateTime(t.end)}</td>
-                <td className="px-2 py-1 text-gray-600">{durationLabel(t)}</td>
-                <td className="px-2 py-1 font-semibold text-amber-600">{countdownLabel(t, now)}</td>
+                <td className="px-1 py-1 tabular-nums">{formatTaskDateTime(t.start)}</td>
+                <td className="px-1 py-1 tabular-nums">{formatTaskDateTime(t.end)}</td>
+                <td className="px-1 py-1 text-right whitespace-nowrap text-[11px] text-gray-600">{durationLabel(t)}</td>
+                <td className="px-1 py-1 text-right whitespace-nowrap text-[11px] font-semibold text-amber-600">{countdownLabel(t, now)}</td>
               </tr>
             ))}
           </tbody>

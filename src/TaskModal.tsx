@@ -46,7 +46,7 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <form onSubmit={submit} className="bg-white rounded-lg shadow-xl w-full max-w-md p-5 space-y-3">
+      <form onSubmit={submit} className="bg-white rounded-lg shadow-xl w-full p-5 space-y-3">
         <h2 className="font-bold">{isNew ? 'タスク追加' : 'タスク編集'}</h2>
         <label className="block text-sm">
           名前
@@ -87,11 +87,11 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={draft.oneRow} onChange={e => set('oneRow', e.target.checked)} />
-          1行表示(重ならない他のタスクと同じ行に並べる)
+          1行表示（同じカテゴリのタスク）
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={draft.showDate} onChange={e => set('showDate', e.target.checked)} />
-          日時を表示(ガントのタスク名に開始〜終了を併記)
+          日時表示
         </label>
         <div className="text-sm">
           色
