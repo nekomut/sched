@@ -111,7 +111,7 @@ export default function App() {
       <header className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-3 w-full">
           <h1 className="text-lg font-bold">スケジュール</h1>
-          <label className="flex items-center gap-1 text-sm">
+          <label className="flex items-center gap-0.5 text-sm">
             <input type="checkbox" checked={showPast} onChange={e => setShowPast(e.target.checked)} />
             過去タスク表示
           </label>
