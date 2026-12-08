@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react'
-import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
+import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, dateRangeLabel, isPastTask, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
 
 const ROW_H = 18 // 文字(上)+細いバー(5px)の高さ
 const CD_H = 8 // カウントダウン(タスク名の直下に改行表示)を含む行の追加高
@@ -95,7 +95,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                 const isToday = formatDate(d) === formatDate(today)
                 const label = dayHeaderLabel(d, totalDays)
                 return (
-                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-[2px]` : 'overflow-hidden text-center'} text-[10px] leading-tight py-0.5 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 28 }}>
+                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-[2px]` : 'overflow-hidden text-center'} text-[8px] leading-tight py-0 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 21 }}>
                     <div>{label.date}</div>
                     <div>{label.weekday}</div>
                   </div>
@@ -137,12 +137,12 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                           <button
                             type="button"
                             onClick={() => onSelect(task)}
-                            className="absolute top-[1px] h-3.5 flex items-center gap-0 text-[9px] text-gray-600 whitespace-nowrap hover:brightness-110"
+                            className={`absolute top-[1px] h-3.5 flex items-center gap-0 text-[9px] text-gray-600 whitespace-nowrap hover:brightness-110${isPastTask(task, now) ? ' opacity-40' : ''}`}
                             style={{ left: `${mLeft}%`, transform: 'translateX(-0.5em)' }}
                             title={`${task.name} (${task.start}) マイルストーン`}
                           >
                             <span className="shrink-0" style={{ color: task.color }}>◆</span>
-                            <span>{task.name}</span>
+                            <span>{task.name}{task.showDate && <span className="ml-0.5 text-[7px] text-gray-700">{dateRangeLabel(task)}</span>}</span>
                           </button>
                           {cd && <CountdownText left={`${mLeft}%`} top={13} shift="-0.5em" text={cd} />}
                           </Fragment>
@@ -159,11 +159,11 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                       <button
                         type="button"
                         onClick={() => onSelect(task)}
-                        className="absolute h-[5px] rounded-sm border border-gray-600 hover:brightness-110"
+                        className={`absolute h-[5px] rounded-sm border border-gray-600 hover:brightness-110${isPastTask(task, now) ? ' opacity-40' : ''}`}
                         style={{ top: barTop, left: `${layout.left}%`, width: `${layout.width}%`, backgroundColor: task.color, minWidth: 4 }}
                         title={`${task.name} (${task.start.replace('T', ' ')} 〜 ${task.end.replace('T', ' ')})`}
                       >
-                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}</span>
+                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}{task.showDate && <span className="ml-0.5 text-[7px] text-gray-700">{dateRangeLabel(task)}</span>}</span>
                       </button>
                       {cd && <CountdownText left={`${layout.left}%`} top={barTop - 9} text={cd} />}
                       </Fragment>

@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateTimeLocal,
   formatRangeParam,
+  isPastTask,
   parseDateTimeLocal,
   parseRangeParam,
   startOfDay,
@@ -27,6 +28,7 @@ const newTask = (today: Date): Task => ({
   color: '#3b82f6',
   countdown: false,
   oneRow: false,
+  showDate: false,
 })
 
 export default function App() {
@@ -41,6 +43,7 @@ export default function App() {
     return new Date(n.getFullYear(), n.getMonth(), n.getDate())
   }, [])
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
+  const [showPast, setShowPast] = useState(false) // 全体表示で過去タスクまで含めるか
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   // 表示区間(bcdbと同様、日時で指定しURLの start/end に保持)。チャートは該当する日単位で描画する
   const [range, setRange] = useState<{ start: Date; end: Date }>(() => {
@@ -69,7 +72,7 @@ export default function App() {
     if (next.start <= next.end) setRange(next)
   }
   const fitRange = (list: Task[]) => {
-    const d = defaultRange(list, today)
+    const d = defaultRange(list, today, showPast)
     setRange({ start: d.start, end: new Date(d.end.getFullYear(), d.end.getMonth(), d.end.getDate(), 23, 59) })
   }
   const resetRange = () => fitRange(tasks)
@@ -101,17 +104,23 @@ export default function App() {
     }
   }
 
-  const btn = 'px-3 py-1 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50'
+  const btn = 'px-2 py-0.5 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50'
 
   return (
-    <div className="p-4 space-y-3 text-gray-900">
+    <div className="px-2 py-4 space-y-3 text-gray-900">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-bold w-full">スケジュール</h1>
+        <div className="flex items-center gap-3 w-full">
+          <h1 className="text-lg font-bold">スケジュール</h1>
+          <label className="flex items-center gap-0.5 text-sm">
+            <input type="checkbox" checked={showPast} onChange={e => setShowPast(e.target.checked)} />
+            過去タスク表示
+          </label>
+        </div>
         <input
           type="datetime-local"
           title="表示開始日時"
           aria-label="表示開始日時"
-          className="border border-gray-300 rounded px-2 py-1 text-sm"
+          className="border border-gray-300 rounded px-1 py-0 text-sm"
           value={formatDateTimeLocal(range.start)}
           onChange={e => changeRange('start', e.target.value)}
         />
@@ -120,7 +129,7 @@ export default function App() {
           type="datetime-local"
           title="表示終了日時"
           aria-label="表示終了日時"
-          className="border border-gray-300 rounded px-2 py-1 text-sm"
+          className="border border-gray-300 rounded px-1 py-0 text-sm"
           value={formatDateTimeLocal(range.end)}
           onChange={e => changeRange('end', e.target.value)}
         />
@@ -129,7 +138,7 @@ export default function App() {
         </button>
       </header>
       <GanttChart tasks={tasks} start={start} end={end} now={now} onSelect={task => setEditing({ task, isNew: false })} />
-      <TaskList tasks={tasks} now={now} onAdd={() => setEditing({ task: newTask(today), isNew: true })} onExport={exportTsv} onImport={importTsv} onSelect={task => setEditing({ task, isNew: false })} />
+      <TaskList tasks={showPast ? tasks : tasks.filter(t => !isPastTask(t, today))} now={now} onAdd={() => setEditing({ task: newTask(today), isNew: true })} onExport={exportTsv} onImport={importTsv} onSelect={task => setEditing({ task, isNew: false })} />
       {editing && (
         <TaskModal
           task={editing.task}

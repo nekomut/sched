@@ -4,6 +4,8 @@ import {
   isMilestone,
   layoutRows,
   durationLabel,
+  formatTaskDateTime,
+  dateRangeLabel,
   dayHeaderLabel,
   currentTimeLeft,
   countdownLabel,
@@ -16,6 +18,7 @@ import {
   tsvToTasks,
   validateTask,
   defaultRange,
+  isPastTask,
   formatDateTimeLocal,
   parseDateTimeLocal,
   formatRangeParam,
@@ -33,6 +36,7 @@ const t = (o: Partial<Task> = {}): Task => ({
   color: '#3b82f6',
   countdown: false,
   oneRow: false,
+  showDate: false,
   ...o,
 })
 
@@ -109,6 +113,26 @@ describe('defaultRange', () => {
     expect(b.start <= today).toBe(true)
     expect(b.end >= parseDate('2027-01-20')).toBe(true)
   })
+  it('開始は今日の3日前。過去タスクを含める場合は最も古い過去タスクの3日前', () => {
+    const today = parseDate('2026-12-08')
+    const past = [t({ start: '2026-11-20', end: '2026-11-25' }), t({ start: '2026-12-01', end: '2026-12-02' })]
+    expect(formatDate(defaultRange(past, today).start)).toBe('2026-12-05')
+    expect(formatDate(defaultRange(past, today, false).start)).toBe('2026-12-05')
+    expect(formatDate(defaultRange(past, today, true).start)).toBe('2026-11-17')
+    // 過去タスクが無ければ ON でも今日の3日前
+    expect(formatDate(defaultRange([t({ start: '2026-12-10', end: '2026-12-12' })], today, true).start)).toBe('2026-12-05')
+  })
+})
+
+describe('isPastTask', () => {
+  const today = parseDate('2026-12-08')
+  it('今日より前に終了したタスクが過去タスク', () => {
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-07' }), today)).toBe(true)
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-08' }), today)).toBe(false) // 今日まで
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-20' }), today)).toBe(false) // 進行中
+    expect(isPastTask(t({ start: '2026-12-07', end: '2026-12-07' }), today)).toBe(true) // 昨日のマイルストーン
+    expect(isPastTask(t({ start: '2026-12-08T00:30', end: '2026-12-08T00:30' }), today)).toBe(false)
+  })
 })
 
 describe('表示区間の日時', () => {
@@ -162,8 +186,8 @@ describe('カウントダウン(開始日まで)', () => {
   const today = parseDate('2026-12-08')
   const c = (start: string, countdown = true) => t({ start, end: '2026-12-31', countdown })
   it('開始前は「あとN日」', () => {
-    expect(countdownLabel(c('2026-12-13'), today)).toBe('あと5日')
-    expect(countdownLabel(c('2026-12-09'), today)).toBe('あと1日')
+    expect(countdownLabel(c('2026-12-13'), today)).toBe('in 5d')
+    expect(countdownLabel(c('2026-12-09'), today)).toBe('in 1d')
   })
   it('開始当日は「今日」', () => expect(countdownLabel(c('2026-12-08'), today)).toBe('今日'))
   it('開始後・OFFのときは null', () => {
@@ -173,7 +197,7 @@ describe('カウントダウン(開始日まで)', () => {
   it('TSVにcountdown列を含み往復できる', () => {
     const tasks = [t({ countdown: true }), t({ id: 'b', countdown: false })]
     const tsv = tasksToTsv(tasks)
-    expect(tsv.split('\n')[0]).toBe('id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow')
+    expect(tsv.split('\n')[0]).toBe('id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate')
     expect(tsvToTasks(tsv)).toEqual(tasks)
   })
   it('countdown列の無い旧形式TSVも読み込める(false扱い)', () => {
@@ -280,16 +304,16 @@ describe('開始・終了は日付と日時の両方に対応', () => {
   it('日時タスクのカウントダウンは開始時刻までの残り時間', () => {
     const c = (start: string) => t({ countdown: true, start, end: '2026-12-31T23:00' })
     const now = new Date(2026, 11, 8, 12, 0)
-    expect(countdownLabel(c('2026-12-10T21:30'), now)).toBe('あと2日9時間')
-    expect(countdownLabel(c('2026-12-08T15:30'), now)).toBe('あと3時間')
-    expect(countdownLabel(c('2026-12-08T15:00'), now)).toBe('あと3時間')
-    expect(countdownLabel(c('2026-12-08T12:20'), now)).toBe('あと1時間未満')
+    expect(countdownLabel(c('2026-12-10T21:30'), now)).toBe('in 2d 9h')
+    expect(countdownLabel(c('2026-12-08T15:30'), now)).toBe('in 3h')
+    expect(countdownLabel(c('2026-12-08T15:00'), now)).toBe('in 3h')
+    expect(countdownLabel(c('2026-12-08T12:20'), now)).toBe('in <1h')
     expect(countdownLabel(c('2026-12-08T11:59'), now)).toBeNull() // 開始済み
-    expect(countdownLabel(c('2026-12-11T12:00'), now)).toBe('あと3日')
+    expect(countdownLabel(c('2026-12-11T12:00'), now)).toBe('in 3d')
   })
   it('日付タスクは時刻に関係なく日単位', () => {
     const c = t({ countdown: true, start: '2026-12-10', end: '2026-12-11' })
-    expect(countdownLabel(c, new Date(2026, 11, 8, 23, 59))).toBe('あと2日')
+    expect(countdownLabel(c, new Date(2026, 11, 8, 23, 59))).toBe('in 2d')
     expect(countdownLabel(c, new Date(2026, 11, 10, 15, 0))).toBe('今日')
   })
   it('layoutRows: 日時で重ならなければ同じ行', () => {
@@ -298,13 +322,34 @@ describe('開始・終了は日付と日時の両方に対応', () => {
     expect(rows.map(r => r.map(x => x.id))).toEqual([['a', 'b']])
   })
   it('durationLabel', () => {
-    expect(durationLabel(t({ start: '2026-12-02', end: '2026-12-04' }))).toBe('3日')
+    expect(durationLabel(t({ start: '2026-12-02', end: '2026-12-04' }))).toBe('3d')
     expect(durationLabel(t({ start: '2026-12-02', end: '2026-12-02' }))).toBe('-')
-    expect(durationLabel(t({ start: '2026-12-02T09:00', end: '2026-12-02T11:30' }))).toBe('2時間30分')
-    expect(durationLabel(t({ start: '2026-12-02T09:00', end: '2026-12-03T12:00' }))).toBe('1日3時間')
+    expect(durationLabel(t({ start: '2026-12-02T09:00', end: '2026-12-02T11:30' }))).toBe('2h 30m')
+    expect(durationLabel(t({ start: '2026-12-02T09:00', end: '2026-12-03T12:00' }))).toBe('1d 3h')
   })
   it('TSVでも日時を往復できる', () => {
     const tasks = [t({ start: '2026-12-02T09:00', end: '2026-12-03' })]
     expect(tsvToTasks(tasksToTsv(tasks))).toEqual(tasks)
+  })
+})
+
+describe('formatTaskDateTime(一覧表示用)', () => {
+  it("日時は YY/MM/DD HH:MM", () => expect(formatTaskDateTime('2026-12-08T09:05')).toBe('26/12/08 09:05'))
+  it("日付のみは YY/MM/DD", () => expect(formatTaskDateTime('2027-01-31')).toBe('27/01/31'))
+})
+
+describe('日時を表示オプション', () => {
+  it('dateRangeLabel: 期間は 開始〜終了、マイルストーンは開始のみ', () => {
+    expect(dateRangeLabel(t({ start: '2026-12-08', end: '2026-12-14' }))).toBe('12/08〜12/14')
+    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T18:30' }))).toBe('12/08 09:00〜12/08 18:30')
+    expect(dateRangeLabel(t({ start: '2026-12-08T09:00', end: '2026-12-08T09:00' }))).toBe('12/08 09:00')
+  })
+  it('TSVのshowDate列を往復でき、無い旧形式はfalse扱い', () => {
+    const tasks = [t({ showDate: true }), t({ id: 'b', showDate: false })]
+    const tsv = tasksToTsv(tasks)
+    expect(tsv.split('\n')[0]).toBe('id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate')
+    expect(tsvToTasks(tsv)).toEqual(tasks)
+    const v8 = 'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\na\tx\t開発\t2026-12-10\t2026-12-12\t#fff\t1\t1'
+    expect(tsvToTasks(v8)[0]).toMatchObject({ oneRow: true, showDate: false })
   })
 })
