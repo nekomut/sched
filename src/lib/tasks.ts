@@ -196,14 +196,18 @@ export function tsvToTasks(tsv: string): Task[] {
   return tasks
 }
 
+// 今日より前に終了したタスク(進行中・今日終了は含まない)
+export const isPastTask = (t: { end: string }, today: Date): boolean => endMs(t) <= startOfDay(today).getTime()
+
 // 全タスクと今日を含み、前後に余白を持つ表示期間
-export function defaultRange(tasks: Task[], today: Date): { start: Date; end: Date } {
+// includePast が false の間、開始は今日の3日前。true なら最も古い過去タスクの3日前
+export function defaultRange(tasks: Task[], today: Date, includePast = false): { start: Date; end: Date } {
   let start = today
   let end = today
   for (const t of tasks) {
     const s = startOfDay(new Date(startMs(t)))
     const e = startOfDay(new Date(endMs(t) - 1))
-    if (s < start) start = s
+    if (includePast && s < start) start = s
     if (e > end) end = e
   }
   start = addDays(start, -3)

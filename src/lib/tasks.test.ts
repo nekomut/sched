@@ -18,6 +18,7 @@ import {
   tsvToTasks,
   validateTask,
   defaultRange,
+  isPastTask,
   formatDateTimeLocal,
   parseDateTimeLocal,
   formatRangeParam,
@@ -111,6 +112,26 @@ describe('defaultRange', () => {
     const b = defaultRange([t({ start: '2026-12-10', end: '2027-01-20' })], today)
     expect(b.start <= today).toBe(true)
     expect(b.end >= parseDate('2027-01-20')).toBe(true)
+  })
+  it('開始は今日の3日前。過去タスクを含める場合は最も古い過去タスクの3日前', () => {
+    const today = parseDate('2026-12-08')
+    const past = [t({ start: '2026-11-20', end: '2026-11-25' }), t({ start: '2026-12-01', end: '2026-12-02' })]
+    expect(formatDate(defaultRange(past, today).start)).toBe('2026-12-05')
+    expect(formatDate(defaultRange(past, today, false).start)).toBe('2026-12-05')
+    expect(formatDate(defaultRange(past, today, true).start)).toBe('2026-11-17')
+    // 過去タスクが無ければ ON でも今日の3日前
+    expect(formatDate(defaultRange([t({ start: '2026-12-10', end: '2026-12-12' })], today, true).start)).toBe('2026-12-05')
+  })
+})
+
+describe('isPastTask', () => {
+  const today = parseDate('2026-12-08')
+  it('今日より前に終了したタスクが過去タスク', () => {
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-07' }), today)).toBe(true)
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-08' }), today)).toBe(false) // 今日まで
+    expect(isPastTask(t({ start: '2026-12-01', end: '2026-12-20' }), today)).toBe(false) // 進行中
+    expect(isPastTask(t({ start: '2026-12-07', end: '2026-12-07' }), today)).toBe(true) // 昨日のマイルストーン
+    expect(isPastTask(t({ start: '2026-12-08T00:30', end: '2026-12-08T00:30' }), today)).toBe(false)
   })
 })
 

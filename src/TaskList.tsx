@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { countdownLabel, formatTaskDateTime, sortTasks, durationLabel, type Task } from './lib/tasks'
+import { countdownLabel, isPastTask, formatTaskDateTime, sortTasks, durationLabel, type Task } from './lib/tasks'
 
 interface Props {
   tasks: Task[]
@@ -61,7 +61,7 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
               </tr>
             )}
             {sortTasks(tasks).map(t => (
-              <tr key={t.id} onClick={() => onSelect(t)} className="border-t border-gray-100 cursor-pointer hover:bg-gray-50">
+              <tr key={t.id} onClick={() => onSelect(t)} className={`border-t border-gray-100 cursor-pointer hover:bg-gray-50${isPastTask(t, now) ? ' opacity-40' : ''}`}>
                 <td className="px-1 py-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style={{ backgroundColor: t.color }} />
                   {t.name}

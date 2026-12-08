@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateTimeLocal,
   formatRangeParam,
+  isPastTask,
   parseDateTimeLocal,
   parseRangeParam,
   startOfDay,
@@ -42,6 +43,7 @@ export default function App() {
     return new Date(n.getFullYear(), n.getMonth(), n.getDate())
   }, [])
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
+  const [showPast, setShowPast] = useState(false) // 全体表示で過去タスクまで含めるか
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   // 表示区間(bcdbと同様、日時で指定しURLの start/end に保持)。チャートは該当する日単位で描画する
   const [range, setRange] = useState<{ start: Date; end: Date }>(() => {
@@ -70,7 +72,7 @@ export default function App() {
     if (next.start <= next.end) setRange(next)
   }
   const fitRange = (list: Task[]) => {
-    const d = defaultRange(list, today)
+    const d = defaultRange(list, today, showPast)
     setRange({ start: d.start, end: new Date(d.end.getFullYear(), d.end.getMonth(), d.end.getDate(), 23, 59) })
   }
   const resetRange = () => fitRange(tasks)
@@ -107,7 +109,13 @@ export default function App() {
   return (
     <div className="p-4 space-y-3 text-gray-900">
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="text-lg font-bold w-full">スケジュール</h1>
+        <div className="flex items-center gap-3 w-full">
+          <h1 className="text-lg font-bold">スケジュール</h1>
+          <label className="flex items-center gap-1 text-sm">
+            <input type="checkbox" checked={showPast} onChange={e => setShowPast(e.target.checked)} />
+            過去タスク表示
+          </label>
+        </div>
         <input
           type="datetime-local"
           title="表示開始日時"
@@ -130,7 +138,7 @@ export default function App() {
         </button>
       </header>
       <GanttChart tasks={tasks} start={start} end={end} now={now} onSelect={task => setEditing({ task, isNew: false })} />
-      <TaskList tasks={tasks} now={now} onAdd={() => setEditing({ task: newTask(today), isNew: true })} onExport={exportTsv} onImport={importTsv} onSelect={task => setEditing({ task, isNew: false })} />
+      <TaskList tasks={showPast ? tasks : tasks.filter(t => !isPastTask(t, today))} now={now} onAdd={() => setEditing({ task: newTask(today), isNew: true })} onExport={exportTsv} onImport={importTsv} onSelect={task => setEditing({ task, isNew: false })} />
       {editing && (
         <TaskModal
           task={editing.task}
