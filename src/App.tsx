@@ -107,7 +107,7 @@ export default function App() {
   const btn = 'px-2 py-0.5 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50'
 
   return (
-    <div className="p-4 space-y-3 text-gray-900">
+    <div className="px-2 py-4 space-y-3 text-gray-900">
       <header className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-3 w-full">
           <h1 className="text-lg font-bold">スケジュール</h1>
