@@ -3,7 +3,7 @@ import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countd
 
 const ROW_H = 18 // 文字(上)+細いバー(5px)の高さ
 const CD_H = 8 // カウントダウン(タスク名の直下に改行表示)を含む行の追加高
-// 週(日曜終わり=月曜の左側)の区切り線は濃く、日の区切りは薄く(bcdbと同様)
+// 週(日曜終わり=月曜の左側)の区切り線は濃く、日の区切りは薄く
 const gridLine = (d: Date) => (d.getDay() === 1 ? 'border-l border-gray-600' : 'border-l border-gray-300')
 
 
@@ -41,7 +41,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
   const totalDays = diffDays(start, end) + 1
   const days = useMemo(() => Array.from({ length: totalDays }, (_, i) => addDays(start, i)), [start, totalDays])
 
-  // 月ヘッダ: 連続する同月をまとめる。表示は bcdb と同じく40日以内は「12月」、超えると「26/12」
+  // 月ヘッダ: 連続する同月をまとめる。表示は40日以内は「12月」、超えると「26/12」
   const months = useMemo(() => {
     const out: { key: string; label: string; span: number }[] = []
     for (const d of days) {
@@ -70,9 +70,9 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
   const nowLeft = currentTimeLeft(now, start, totalDays)
 
   return (
-    // 横スクロールなし: 表示区間を常にコンテナ幅へ収める(bcdbと同様)
+    // 横スクロールなし: 表示区間を常にコンテナ幅へ収める
     <div className="relative border border-gray-600 rounded bg-white">
-      {/* 現在日時の赤線(bcdbと同様: 月行の下からチャート最下部まで1本、現在時刻の位置) */}
+      {/* 現在日時の赤線(月行の下からチャート最下部まで1本、現在時刻の位置) */}
       {nowLeft !== null && (
         <div className="absolute top-[16px] bottom-0 left-0 right-0 pointer-events-none">
           <div className="absolute top-0 bottom-0 w-[1px] bg-red-600 z-20" style={{ left: `${nowLeft}%` }} />
@@ -95,7 +95,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                 const isToday = formatDate(d) === formatDate(today)
                 const label = dayHeaderLabel(d, totalDays)
                 return (
-                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-[2px]` : 'overflow-hidden text-center'} text-[8px] leading-tight py-0 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 21 }}>
+                  <div key={d.getTime()} className={`min-w-0 ${isLong ? `${label.date ? 'relative z-10 ' : ''}overflow-visible whitespace-nowrap text-left pl-0` : 'overflow-hidden text-center'} text-[8px] leading-tight py-0 ${gridLine(d)} ${isToday ? 'bg-amber-200 font-bold' : KIND_BG[k]} ${KIND_TEXT[k]}`} style={{ flex: 1, height: 21 }}>
                     <div>{label.date}</div>
                     <div>{label.weekday}</div>
                   </div>

@@ -45,7 +45,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [showPast, setShowPast] = useState(false) // 全体表示で過去タスクまで含めるか
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
-  // 表示区間(bcdbと同様、日時で指定しURLの start/end に保持)。チャートは該当する日単位で描画する
+  // 表示区間(日時で指定しURLの start/end に保持)。チャートは該当する日単位で描画する
   const [range, setRange] = useState<{ start: Date; end: Date }>(() => {
     const q = new URLSearchParams(location.search)
     const s = parseRangeParam(q.get('start'))
