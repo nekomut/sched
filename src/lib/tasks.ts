@@ -83,13 +83,13 @@ export function barLayout(task: Task, rangeStart: Date, totalDays: number): { le
   return { left: (cs / totalDays) * 100, width: ((ce - cs) / totalDays) * 100 }
 }
 
-// 現在日時の位置(%)。日内の時刻も反映する(bcdbと同様)。表示期間外は null。
+// 現在日時の位置(%)。日内の時刻も反映する。表示期間外は null。
 export function currentTimeLeft(now: Date, rangeStart: Date, totalDays: number): number | null {
   const pos = diffDays(rangeStart, startOfDay(now)) + (now.getHours() * 60 + now.getMinutes()) / 1440
   return pos < 0 || pos >= totalDays ? null : (pos / totalDays) * 100
 }
 
-export const LONG_RANGE_DAYS = 40 // これを超えると日付ヘッダーを月曜のみ・月ラベルをYY/MMにする(bcdbと同じ)
+export const LONG_RANGE_DAYS = 40 // これを超えると日付ヘッダーを月曜のみ・月ラベルをYY/MMにする
 
 // 日付ヘッダーのラベル。40日以下は全日+曜日、超えると月曜だけ「MM/DD」。
 export function dayHeaderLabel(d: Date, totalDays: number): { date: string; weekday: string } {
@@ -251,7 +251,7 @@ export function parseDateTimeLocal(s: string): Date | null {
   return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null
 }
 
-// bcdbと同じ YYMMDDHHMM 形式(URLパラメータ用)
+// YYMMDDHHMM 形式(URLパラメータ用)
 export function formatRangeParam(d: Date): string {
   return `${p2(d.getFullYear() % 100)}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}`
 }
