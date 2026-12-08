@@ -2,7 +2,7 @@ import { Fragment, useMemo } from 'react'
 import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
 
 const ROW_H = 18 // 文字(上)+細いバー(5px)の高さ
-const CD_H = 9 // カウントダウン(バー下に改行表示)を含む行の追加高
+const CD_H = 6 // カウントダウン(バー下に改行表示)を含む行の追加高
 // 週(日曜終わり=月曜の左側)の区切り線は濃く、日の区切りは薄く(bcdbと同様)
 const gridLine = (d: Date) => (d.getDay() === 1 ? 'border-l border-gray-600' : 'border-l border-gray-300')
 
@@ -23,7 +23,7 @@ const KIND_TEXT: Record<DayKind, string> = {
 // カウントダウンはバー/◆の下に改行して表示
 function CountdownText({ left, shift, text }: { left: string; shift?: string; text: string }) {
   return (
-    <span className="absolute top-[16px] text-[8px] leading-none font-bold text-amber-600 whitespace-nowrap pointer-events-none" style={{ left, transform: shift ? `translateX(${shift})` : undefined }}>
+    <span className="absolute top-[15px] text-[8px] leading-none font-bold text-amber-600 whitespace-nowrap pointer-events-none" style={{ left, transform: shift ? `translateX(${shift})` : undefined }}>
       {text}
     </span>
   )
