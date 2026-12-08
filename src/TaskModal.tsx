@@ -89,6 +89,10 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
           <input type="checkbox" checked={draft.oneRow} onChange={e => set('oneRow', e.target.checked)} />
           1行表示(重ならない他のタスクと同じ行に並べる)
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={draft.showDate} onChange={e => set('showDate', e.target.checked)} />
+          日時を表示(ガントのタスク名に開始〜終了を併記)
+        </label>
         <div className="text-sm">
           色
           <div className="flex gap-2 mt-1">

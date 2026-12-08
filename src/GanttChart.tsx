@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react'
-import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
+import { LONG_RANGE_DAYS, layoutRows, dayHeaderLabel, addDays, barLayout, countdownLabel, dateRangeLabel, currentTimeLeft, startOfDay, dayKind, isMilestone, milestoneLeft, diffDays, formatDate, type DayKind, type Task } from './lib/tasks'
 
 const ROW_H = 18 // 文字(上)+細いバー(5px)の高さ
 const CD_H = 8 // カウントダウン(タスク名の直下に改行表示)を含む行の追加高
@@ -142,7 +142,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                             title={`${task.name} (${task.start}) マイルストーン`}
                           >
                             <span className="shrink-0" style={{ color: task.color }}>◆</span>
-                            <span>{task.name}</span>
+                            <span>{task.name}{task.showDate && <span className="ml-1 text-gray-500">{dateRangeLabel(task)}</span>}</span>
                           </button>
                           {cd && <CountdownText left={`${mLeft}%`} top={13} shift="-0.5em" text={cd} />}
                           </Fragment>
@@ -163,7 +163,7 @@ export default function GanttChart({ tasks, start, end, now, onSelect }: Props) 
                         style={{ top: barTop, left: `${layout.left}%`, width: `${layout.width}%`, backgroundColor: task.color, minWidth: 4 }}
                         title={`${task.name} (${task.start.replace('T', ' ')} 〜 ${task.end.replace('T', ' ')})`}
                       >
-                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}</span>
+                        <span className={`absolute left-0 bottom-full ${cd ? 'mb-[9px]' : 'mb-px'} whitespace-nowrap text-[8px] leading-none text-left text-gray-900`}>{task.name}{task.showDate && <span className="ml-1 text-gray-500">{dateRangeLabel(task)}</span>}</span>
                       </button>
                       {cd && <CountdownText left={`${layout.left}%`} top={barTop - 9} text={cd} />}
                       </Fragment>

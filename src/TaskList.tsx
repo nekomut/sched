@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { countdownLabel, sortTasks, durationLabel, type Task } from './lib/tasks'
+import { countdownLabel, formatTaskDateTime, sortTasks, durationLabel, type Task } from './lib/tasks'
 
 interface Props {
   tasks: Task[]
@@ -12,13 +12,13 @@ interface Props {
 
 export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImport }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
-  const btn = 'px-3 py-1 text-sm rounded bg-[#f59e0b] text-white hover:bg-amber-600 disabled:opacity-50 disabled:hover:bg-[#f59e0b]'
+  const btn = 'px-2 py-0.5 text-sm rounded bg-[#f59e0b] text-white hover:bg-amber-600 disabled:opacity-50 disabled:hover:bg-[#f59e0b]'
 
   return (
     <section>
       <div className="flex items-center gap-3 mb-1">
         <h2 className="text-sm font-bold">タスク一覧 ({tasks.length}件)</h2>
-        <button type="button" className="px-3 py-1 text-sm rounded bg-blue-600 text-white" onClick={onAdd}>
+        <button type="button" className="px-2 py-0.5 text-sm rounded bg-blue-600 text-white" onClick={onAdd}>
           追加
         </button>
         <span className="flex-1" />
@@ -68,10 +68,17 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
                 </td>
                 <td className="px-2 py-1 text-gray-600">
                   {t.category}
-                  {t.oneRow && <span className="block w-fit mt-0.5 px-1 text-[9px] rounded border border-gray-400 text-gray-600">1行表示</span>}
+                  {t.oneRow && (
+                    // 1行表示のアイコン(横に並んだ2本のバー)
+                    <svg className="block mt-0.5 text-gray-500" width="16" height="8" viewBox="0 0 16 8" role="img" aria-label="1行表示">
+                      <title>1行表示</title>
+                      <rect x="0" y="2" width="7" height="4" rx="1" fill="currentColor" />
+                      <rect x="9" y="2" width="7" height="4" rx="1" fill="currentColor" />
+                    </svg>
+                  )}
                 </td>
-                <td className="px-2 py-1 tabular-nums">{t.start.replace('T', ' ')}</td>
-                <td className="px-2 py-1 tabular-nums">{t.end.replace('T', ' ')}</td>
+                <td className="px-2 py-1 tabular-nums">{formatTaskDateTime(t.start)}</td>
+                <td className="px-2 py-1 tabular-nums">{formatTaskDateTime(t.end)}</td>
                 <td className="px-2 py-1 text-gray-600">{durationLabel(t)}</td>
                 <td className="px-2 py-1 font-semibold text-amber-600">{countdownLabel(t, now)}</td>
               </tr>

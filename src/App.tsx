@@ -27,6 +27,7 @@ const newTask = (today: Date): Task => ({
   color: '#3b82f6',
   countdown: false,
   oneRow: false,
+  showDate: false,
 })
 
 export default function App() {
@@ -101,7 +102,7 @@ export default function App() {
     }
   }
 
-  const btn = 'px-3 py-1 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50'
+  const btn = 'px-2 py-0.5 text-sm rounded border border-gray-300 bg-white hover:bg-gray-50'
 
   return (
     <div className="p-4 space-y-3 text-gray-900">
@@ -111,7 +112,7 @@ export default function App() {
           type="datetime-local"
           title="表示開始日時"
           aria-label="表示開始日時"
-          className="border border-gray-300 rounded px-2 py-1 text-sm"
+          className="border border-gray-300 rounded px-1 py-0 text-sm"
           value={formatDateTimeLocal(range.start)}
           onChange={e => changeRange('start', e.target.value)}
         />
@@ -120,7 +121,7 @@ export default function App() {
           type="datetime-local"
           title="表示終了日時"
           aria-label="表示終了日時"
-          className="border border-gray-300 rounded px-2 py-1 text-sm"
+          className="border border-gray-300 rounded px-1 py-0 text-sm"
           value={formatDateTimeLocal(range.end)}
           onChange={e => changeRange('end', e.target.value)}
         />

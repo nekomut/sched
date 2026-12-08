@@ -9,6 +9,7 @@ export interface Task {
   color: string
   countdown: boolean // 開始日までの残り日数を表示する
   oneRow: boolean // 1行表示: 重ならないタスク同士を同じ行に詰める
+  showDate: boolean // ガントのタスク名に日時(開始〜終了)を併記する
 }
 
 export type DayKind = 'weekday' | 'sat' | 'sun' | 'holiday'
@@ -29,6 +30,16 @@ export function parseDate(s: string): Date {
 export function parseTaskDateTime(s: string): Date {
   const d = parseDate(s)
   return hasTime(s) ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), +s.slice(11, 13), +s.slice(14, 16)) : d
+}
+
+// 一覧表示用: 日時は YY.MM.DD HH:MM、日付のみは YY.MM.DD
+export const formatTaskDateTime = (s: string): string =>
+  `${s.slice(2, 4)}/${s.slice(5, 7)}/${s.slice(8, 10)}${hasTime(s) ? ` ${s.slice(11, 16)}` : ''}`
+
+// ガントのタスク名に併記する日時。期間は「開始〜終了」、マイルストーン(開始=終了)は開始のみ
+export const dateRangeLabel = (t: { start: string; end: string }): string => {
+  const f = (s: string) => formatTaskDateTime(s).slice(3).replaceAll('/', '.') // 年(YY/)を除き、ガントは MM.DD 表記
+  return t.start === t.end ? f(t.start) : `${f(t.start)}〜${f(t.end)}`
 }
 
 // 開始の時刻(ms)
@@ -110,30 +121,30 @@ export function milestoneLeft(task: Task, rangeStart: Date, totalDays: number): 
 // 期間の表示。日付のみは「N日」、時刻を含む場合は「N日N時間N分」
 export function durationLabel(t: Task): string {
   if (isMilestone(t)) return '-'
-  if (!hasTime(t.start) && !hasTime(t.end)) return `${diffDays(parseDate(t.start), parseDate(t.end)) + 1}日`
+  if (!hasTime(t.start) && !hasTime(t.end)) return `${diffDays(parseDate(t.start), parseDate(t.end)) + 1}d`
   const min = Math.round((endMs(t) - startMs(t)) / 60000)
   const d = Math.floor(min / 1440)
   const h = Math.floor((min % 1440) / 60)
   const m = min % 60
-  return `${d ? `${d}日` : ''}${h ? `${h}時間` : ''}${m ? `${m}分` : ''}` || '0分'
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(' ') || '0m'
 }
 
 export const sortTasks = (tasks: Task[]): Task[] =>
   [...tasks].sort((a, b) => startMs(a) - startMs(b) || endMs(a) - endMs(b))
 
 // 開始までのカウントダウン表示。OFF・開始後は null。
-// 日付のみのタスクは日単位(「あとN日」「今日」)、日時のタスクは開始時刻までの残り時間(「あとN日N時間」等)。
+// 日付のみのタスクは日単位(「in 5d」「今日」)、日時のタスクは開始時刻までの残り時間(「in 2d 9h」等)。
 export function countdownLabel(task: Task, now: Date): string | null {
   if (!task.countdown) return null
   if (!hasTime(task.start)) {
     const n = diffDays(startOfDay(now), parseDate(task.start))
-    return n < 0 ? null : n === 0 ? '今日' : `あと${n}日`
+    return n < 0 ? null : n === 0 ? '今日' : `in ${n}d`
   }
   const min = Math.floor((startMs(task) - now.getTime()) / 60000)
   if (min < 0) return null
   const d = Math.floor(min / 1440)
   const h = Math.floor((min % 1440) / 60)
-  return d || h ? `あと${d ? `${d}日` : ''}${h ? `${h}時間` : ''}` : 'あと1時間未満'
+  return d || h ? `in ${[d && `${d}d`, h && `${h}h`].filter(Boolean).join(' ')}` : 'in <1h'
 }
 
 export function validateTask(t: Task): string | null {
@@ -145,14 +156,14 @@ export function validateTask(t: Task): string | null {
   return null
 }
 
-const HEADER = ['id', 'name', 'category', 'start', 'end', 'color', 'countdown', 'oneRow']
+const HEADER = ['id', 'name', 'category', 'start', 'end', 'color', 'countdown', 'oneRow', 'showDate']
 const MIN_COLUMNS = 6 // 旧形式(countdown/oneRow列なし)も読み込める
 
 const clean = (s: string) => s.replace(/[\t\r\n]+/g, ' ')
 
 export function tasksToTsv(tasks: Task[]): string {
   const rows = tasks.map(t =>
-    [t.id, clean(t.name), clean(t.category), t.start, t.end, t.color, t.countdown ? '1' : '0', t.oneRow ? '1' : '0'].join('\t'),
+    [t.id, clean(t.name), clean(t.category), t.start, t.end, t.color, t.countdown ? '1' : '0', t.oneRow ? '1' : '0', t.showDate ? '1' : '0'].join('\t'),
   )
   return [HEADER.join('\t'), ...rows].join('\n')
 }
@@ -166,7 +177,7 @@ export function tsvToTasks(tsv: string): Task[] {
   const tasks: Task[] = []
   lines.slice(1).forEach((line, i) => {
     if (!line.trim()) return
-    const [id, name, category, start, end, color, countdown, oneRow] = line.split('\t')
+    const [id, name, category, start, end, color, countdown, oneRow, showDate] = line.split('\t')
     const task: Task = {
       id,
       name: name ?? '',
@@ -176,6 +187,7 @@ export function tsvToTasks(tsv: string): Task[] {
       color: color ?? '',
       countdown: countdown === '1',
       oneRow: oneRow === '1',
+      showDate: showDate === '1',
     }
     const err = !id ? 'idが空です' : validateTask(task)
     if (err) throw new Error(`${i + 2}行目: ${err}`)
@@ -209,7 +221,7 @@ export function loadTasks(): Task[] {
     // 旧版のカテゴリ単位「1行表示」設定は、所属タスクのoneRowへ引き継ぐ
     const legacy = loadLegacyOneRowCategories()
     return raw
-      ? (JSON.parse(raw) as Partial<Task>[]).map(t => ({ ...t, countdown: !!t.countdown, oneRow: t.oneRow ?? legacy.has((t.category ?? '').trim()) }) as Task)
+      ? (JSON.parse(raw) as Partial<Task>[]).map(t => ({ ...t, countdown: !!t.countdown, oneRow: t.oneRow ?? legacy.has((t.category ?? '').trim()), showDate: !!t.showDate }) as Task)
       : []
   } catch {
     return []
