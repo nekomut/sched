@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { hasTime, validateTask, type Task } from './lib/tasks'
+import { hasTime, validateTask, normalizeProgress, setCell, getCell, isCellExcluded, toggleCellExcluded, emptySubtaskMatrix, type ProgressMatrix, type SubtaskMatrix, type Task } from './lib/tasks'
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#6b7280']
 
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function TaskModal({ task, isNew, categories, onSave, onDelete, onClose }: Props) {
-  const [draft, setDraft] = useState<Task>(task)
+  const [draft, setDraft] = useState<Task>({ ...task, subtasks: task.subtasks ?? [] })
   // 終了を開始と同じにする(=マイルストーン)。ON中は開始の変更に終了が追従する
   const [sameAsStart, setSameAsStart] = useState(task.start === task.end)
   const [error, setError] = useState<string | null>(null)
@@ -21,10 +21,60 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    const normalized = { ...draft, name: draft.name.trim(), category: draft.category.trim() }
+    const normalized = {
+      ...draft,
+      name: draft.name.trim(),
+      category: draft.category.trim(),
+      subtasks: draft.subtasks.map(s => ({ ...normalizedMatrix(s), id: s.id, name: s.name.trim() })),
+    }
     const err = validateTask(normalized)
     if (err) return setError(err)
     onSave(normalized)
+  }
+
+  const setSubtask = (id: string, patch: Partial<SubtaskMatrix>) =>
+    setDraft(d => ({ ...d, subtasks: d.subtasks.map(s => (s.id === id ? { ...s, ...patch } : s)) }))
+  const setMatrix = (id: string, patch: (m: ProgressMatrix) => ProgressMatrix) =>
+    setDraft(d => ({ ...d, subtasks: d.subtasks.map(s => (s.id === id ? { ...s, ...patch(s) } : s)) }))
+  const addSubtask = () => setDraft(d => ({ ...d, subtasks: [...d.subtasks, emptySubtaskMatrix()] }))
+  const removeSubtask = (id: string) => setDraft(d => ({ ...d, subtasks: d.subtasks.filter(s => s.id !== id) }))
+
+  const setRowName = (subId: string, rowId: string, name: string) =>
+    setMatrix(subId, m => ({ ...m, rows: m.rows.map(r => (r.id === rowId ? { ...r, name } : r)) }))
+  const setColName = (subId: string, colId: string, name: string) =>
+    setMatrix(subId, m => ({ ...m, cols: m.cols.map(c => (c.id === colId ? { ...c, name } : c)) }))
+  const setCellValue = (subId: string, rowId: string, colId: string, p: number) =>
+    setMatrix(subId, m => setCell(m, rowId, colId, p))
+  const toggleExcluded = (subId: string, rowId: string, colId: string) =>
+    setMatrix(subId, m => toggleCellExcluded(m, rowId, colId))
+  const addRow = (subId: string) =>
+    setMatrix(subId, m => ({ ...m, rows: [...m.rows, { id: crypto.randomUUID(), name: '' }] }))
+  const addCol = (subId: string) =>
+    setMatrix(subId, m => ({ ...m, cols: [...m.cols, { id: crypto.randomUUID(), name: '' }] }))
+  const removeRow = (subId: string, rowId: string) =>
+    setMatrix(subId, m => ({
+      ...m,
+      rows: m.rows.filter(r => r.id !== rowId),
+      cells: Object.fromEntries(Object.entries(m.cells).filter(([k]) => !k.startsWith(`${rowId}/`))),
+    }))
+  const removeCol = (subId: string, colId: string) =>
+    setMatrix(subId, m => ({
+      ...m,
+      cols: m.cols.filter(c => c.id !== colId),
+      cells: Object.fromEntries(Object.entries(m.cells).filter(([k]) => !k.endsWith(`/${colId}`))),
+    }))
+
+  const normalizedMatrix = (m: ProgressMatrix): ProgressMatrix => {
+    const matrix = { ...m, rows: m.rows.map(r => ({ ...r, name: r.name.trim() })), cols: m.cols.map(c => ({ ...c, name: c.name.trim() })) }
+    return {
+      ...matrix,
+      cells: Object.fromEntries(
+        Object.entries(matrix.cells).map(([k, v]): [string, number] => [k, normalizeProgress(v)]).filter(([key]) => {
+          const [rowId, colId] = key.split('/')
+          return matrix.rows.some(r => r.id === rowId) && matrix.cols.some(c => c.id === colId)
+        }),
+      ),
+    }
   }
 
   // 時刻指定ON: 開始・終了とも日時(datetime-local)、OFF: 日付のみ
@@ -45,8 +95,8 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
   const input = 'w-full border border-gray-300 rounded px-2 py-1 text-sm'
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <form onSubmit={submit} className="bg-white rounded-lg shadow-xl w-full p-5 space-y-3">
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4 overflow-y-auto" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form onSubmit={submit} className="bg-white rounded-lg shadow-xl w-full max-h-full overflow-y-auto p-5 space-y-3 my-auto">
         <h2 className="font-bold">{isNew ? 'タスク追加' : 'タスク編集'}</h2>
         <label className="block text-sm">
           名前
@@ -93,6 +143,103 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
           <input type="checkbox" checked={draft.showDate} onChange={e => set('showDate', e.target.checked)} />
           日時表示
         </label>
+        {draft.subtasks.map((st, idx) => (
+          <fieldset key={st.id} className="min-w-0 w-full border border-gray-200 rounded p-2 space-y-2">
+            <legend className="text-xs font-semibold text-gray-600 px-1">サブタスク{idx + 1}</legend>
+            <div className="flex items-center gap-2">
+              <input
+                className="border border-gray-300 rounded px-1 py-0.5 text-xs font-semibold"
+                aria-label="サブタスク名"
+                placeholder="サブタスク名"
+                value={st.name}
+                onChange={e => setSubtask(st.id, { name: e.target.value })}
+              />
+              <button type="button" onClick={() => removeSubtask(st.id)} aria-label="サブタスクを削除" className="ml-auto text-red-500 text-xs hover:underline">× 削除</button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="text-xs border border-gray-200 rounded text-center">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="px-1 py-0.5 whitespace-nowrap" aria-label="行" />
+                    {st.cols.map(col => (
+                      <th key={col.id} className="px-1 py-0.5 font-semibold whitespace-nowrap">
+                        <div className="flex items-center gap-1 justify-center">
+                          <input
+                            className="w-14 border border-gray-300 rounded px-1 py-0.5 text-center text-xs font-normal"
+                            aria-label="列名"
+                            value={col.name}
+                            placeholder="列名"
+                            onChange={e => setColName(st.id, col.id, e.target.value)}
+                          />
+                          <button type="button" aria-label="列を削除" onClick={() => removeCol(st.id, col.id)} className="text-red-500 text-xs hover:underline">×</button>
+                        </div>
+                      </th>
+                    ))}
+                    <th className="sticky right-0 z-10 bg-gray-100 px-1 py-0.5 w-8 text-left">
+                      <button type="button" aria-label="列を追加" onClick={() => addCol(st.id)} className="w-7 h-7 rounded border border-dashed border-gray-400 text-blue-600 hover:bg-blue-50 text-base leading-none">+</button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {st.rows.map(row => (
+                    <tr key={row.id} className="border-t border-gray-100">
+                      <td className="px-1 py-0.5 whitespace-nowrap bg-gray-100">
+                        <div className="flex items-center gap-1">
+                          <input
+                            className="w-24 border border-gray-300 rounded px-1 py-0.5 text-xs font-normal"
+                            aria-label="名前"
+                            value={row.name}
+                            placeholder="名前"
+                            onChange={e => setRowName(st.id, row.id, e.target.value)}
+                          />
+                          <button type="button" aria-label="行を削除" onClick={() => removeRow(st.id, row.id)} className="text-red-500 text-xs hover:underline">×</button>
+                        </div>
+                      </td>
+                      {st.cols.map(col => {
+                        const excluded = isCellExcluded(st, row.id, col.id)
+                        return (
+                          <td key={col.id} className="px-1 py-0.5">
+                            <div className="flex items-center justify-center gap-0.5">
+                              {excluded ? (
+                                <span className="w-11 text-center text-gray-400">-</span>
+                              ) : (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  step={5}
+                                  title="進捗率(0-100)"
+                                  className="w-11 border border-gray-300 rounded px-1 py-0.5 text-center text-xs"
+                                  value={getCell(st, row.id, col.id)}
+                                  onChange={e => setCellValue(st.id, row.id, col.id, Number(e.target.value))}
+                                />
+                              )}
+                              <button
+                                type="button"
+                                aria-label={excluded ? 'セルを復元' : 'セルを除外'}
+                                title={excluded ? '復元' : '除外'}
+                                onClick={() => toggleExcluded(st.id, row.id, col.id)}
+                                className="text-[10px] leading-none px-0.5 rounded border border-gray-200 text-gray-400 hover:text-red-500 hover:border-red-300"
+                              >
+                                {excluded ? '↺' : '×'}
+                              </button>
+                            </div>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="px-1 py-0.5 bg-gray-100 text-left">
+                      <button type="button" aria-label="行を追加" onClick={() => addRow(st.id)} className="w-7 h-7 rounded border border-dashed border-gray-400 text-blue-600 hover:bg-blue-50 text-base leading-none">+</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </fieldset>
+        ))}
+        <button type="button" onClick={addSubtask} className="text-sm text-blue-600 hover:underline">+ サブタスク追加</button>
         <div className="text-sm">
           色
           <div className="flex gap-2 mt-1">
