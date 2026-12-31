@@ -203,16 +203,14 @@ export default function TaskModal({ task, isNew, categories, onSave, onDelete, o
                               {excluded ? (
                                 <span className="w-11 text-center text-gray-400">-</span>
                               ) : (
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  step={5}
+                                <select
                                   title="進捗率(0-100)"
-                                  className="w-11 border border-gray-300 rounded px-1 py-0.5 text-center text-xs"
+                                  className="w-14 border border-gray-300 rounded px-1 py-0.5 text-center text-xs"
                                   value={getCell(st, row.id, col.id)}
                                   onChange={e => setCellValue(st.id, row.id, col.id, Number(e.target.value))}
-                                />
+                                >
+                                  {Array.from({ length: 11 }, (_, i) => i * 10).concat(getCell(st, row.id, col.id) % 10 !== 0 ? [getCell(st, row.id, col.id)] : []).sort((a, b) => a - b).map(v => <option key={v} value={v}>{v}%</option>)}
+                                </select>
                               )}
                               <button
                                 type="button"

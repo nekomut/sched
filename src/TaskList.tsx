@@ -42,19 +42,19 @@ function MatrixBlock({ subtask, index }: { subtask: SubtaskMatrix; index: number
                   const p = getCell(m, row.id, col.id)
                   return (
                     <td key={col.id} className="px-1 py-0.5">
-                      {excluded ? <span className="text-gray-400">-</span> : isCellDone(p) ? <span className="text-green-600 font-bold">✔️</span> : <span className="tabular-nums">{p}%</span>}
+                      {excluded ? <span className="text-gray-400">-</span> : <span className={`tabular-nums ${isCellDone(p) ? 'text-green-600 font-bold' : 'text-black'}`}>{p}%</span>}
                     </td>
                   )
                 })}
-                <td className="px-1 py-0.5 tabular-nums text-amber-700">{rowIncludedCount(m, row.id) === 0 ? '-' : `${fmt(rowAvg[row.id] ?? 0)}%`}</td>
+                <td className={`px-1 py-0.5 tabular-nums ${rowIncludedCount(m, row.id) > 0 && (rowAvg[row.id] ?? 0) >= 100 ? 'text-green-600 font-bold' : 'text-black'}`}>{rowIncludedCount(m, row.id) === 0 ? '-' : `${fmt(rowAvg[row.id] ?? 0)}%`}</td>
               </tr>
             ))}
             <tr className="border-t border-gray-200 bg-gray-100">
               <th scope="row" className="text-left px-1 py-0.5 text-gray-600">%</th>
               {m.cols.map(col => (
-                <td key={col.id} className="px-1 py-0.5 tabular-nums text-amber-700">{colIncludedCount(m, col.id) === 0 ? '-' : `${fmt(colAvg[col.id] ?? 0)}%`}</td>
+                <td key={col.id} className={`px-1 py-0.5 tabular-nums ${colIncludedCount(m, col.id) > 0 && (colAvg[col.id] ?? 0) >= 100 ? 'text-green-600 font-bold' : 'text-black'}`}>{colIncludedCount(m, col.id) === 0 ? '-' : `${fmt(colAvg[col.id] ?? 0)}%`}</td>
               ))}
-              <td className="px-1 py-0.5 font-bold tabular-nums text-amber-700">{grandIncluded(m) === 0 ? '-' : `${fmt(grand)}%`}</td>
+              <td className={`px-1 py-0.5 font-bold tabular-nums ${grandIncluded(m) > 0 && grand >= 100 ? 'text-green-600' : 'text-black'}`}>{grandIncluded(m) === 0 ? '-' : `${fmt(grand)}%`}</td>
             </tr>
           </tbody>
         </table>
