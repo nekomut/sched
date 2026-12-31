@@ -1,5 +1,24 @@
 import { isHoliday } from 'japanese-holidays'
 
+export interface MatrixAxis {
+  id: string
+  name: string
+}
+
+// 進捗率マトリクス: 行と列はそれぞれラベルを持ち、各セルに進捗率(0-100)を持つ
+export interface ProgressMatrix {
+  rows: MatrixAxis[]
+  cols: MatrixAxis[]
+  cells: Record<string, number> // `${rowId}/${colId}` → 0-100
+  excluded?: string[] // 除外セルの `${rowId}/${colId}` キー(-で表示)
+}
+
+// タスクにぶら下がる進捗率マトリクス(サブタスク)
+export interface SubtaskMatrix extends ProgressMatrix {
+  id: string
+  name: string
+}
+
 export interface Task {
   id: string
   name: string
@@ -10,6 +29,7 @@ export interface Task {
   countdown: boolean // 開始日までの残り日数を表示する
   oneRow: boolean // 1行表示: 重ならないタスク同士を同じ行に詰める
   showDate: boolean // ガントのタスク名に日時(開始〜終了)を併記する
+  subtasks: SubtaskMatrix[]
 }
 
 export type DayKind = 'weekday' | 'sat' | 'sun' | 'holiday'
@@ -153,11 +173,19 @@ export function validateTask(t: Task): string | null {
   if (!ok(t.start)) return '開始が不正です'
   if (!ok(t.end)) return '終了が不正です'
   if (t.start !== t.end && endMs(t) <= startMs(t)) return '終了は開始より後にしてください'
+  const subErr = invalidSubtaskMatricesError(t.subtasks ?? [])
+  if (subErr) return subErr
   return null
 }
 
-const HEADER = ['id', 'name', 'category', 'start', 'end', 'color', 'countdown', 'oneRow', 'showDate']
+const TASK_HEADER = ['id', 'name', 'category', 'start', 'end', 'color', 'countdown', 'oneRow', 'showDate']
+// 後方互換のため旧10列形式(サブタスクJSON列)もここで宣言する。現行形式(9列+セクション)はセクションで読み込む
+const HEADER = [...TASK_HEADER, 'subtasks']
 const MIN_COLUMNS = 6 // 旧形式(countdown/oneRow列なし)も読み込める
+const SECTION_MARKER = '# subtasks'
+const CELL_SECTION_MARKER = '# subtask-cells'
+const SECTION_AXES_HEADER = ['taskId', 'subtaskId', 'subtaskName', 'kind', 'axisId', 'axisName']
+const SECTION_CELLS_HEADER = ['taskId', 'subtaskId', 'rowId', 'colId', 'progress', 'excluded']
 
 const clean = (s: string) => s.replace(/[\t\r\n]+/g, ' ')
 
@@ -165,17 +193,37 @@ export function tasksToTsv(tasks: Task[]): string {
   const rows = tasks.map(t =>
     [t.id, clean(t.name), clean(t.category), t.start, t.end, t.color, t.countdown ? '1' : '0', t.oneRow ? '1' : '0', t.showDate ? '1' : '0'].join('\t'),
   )
-  return [HEADER.join('\t'), ...rows].join('\n')
+  const parts = [TASK_HEADER.join('\t'), ...rows]
+  const subLines: string[] = []
+  const cellLines: string[] = []
+  for (const t of tasks) {
+    for (const st of t.subtasks ?? []) {
+      subLines.push([t.id, st.id, clean(st.name), 'matrix', '', ''].join('\t'))
+      for (const r of st.rows) subLines.push([t.id, st.id, clean(st.name), 'row', r.id, clean(r.name)].join('\t'))
+      for (const c of st.cols) subLines.push([t.id, st.id, clean(st.name), 'col', c.id, clean(c.name)].join('\t'))
+      for (const row of st.rows) {
+        for (const col of st.cols) {
+          cellLines.push([t.id, st.id, row.id, col.id, String(Math.round(getCell(st, row.id, col.id))), isCellExcluded(st, row.id, col.id) ? '1' : '0'].join('\t'))
+        }
+      }
+    }
+  }
+  if (subLines.length > 0) parts.push('', SECTION_MARKER, SECTION_AXES_HEADER.join('\t'), ...subLines)
+  if (cellLines.length > 0) parts.push('', CELL_SECTION_MARKER, SECTION_CELLS_HEADER.join('\t'), ...cellLines)
+  return parts.join('\n')
 }
 
 export function tsvToTasks(tsv: string): Task[] {
   const lines = tsv.split(/\r?\n/)
-  const cols = (lines[0] ?? '').split('\t')
+  const markerIdx = lines.findIndex(l => l.trim().startsWith(SECTION_MARKER))
+  const newFormat = markerIdx >= 0
+  const mainLines = newFormat ? lines.slice(0, markerIdx) : lines
+  const cols = (mainLines[0] ?? '').split('\t')
   if (cols.length < MIN_COLUMNS || cols.length > HEADER.length || cols.some((c, i) => c !== HEADER[i])) {
-    throw new Error(`ヘッダ行が不正です(${HEADER.join(', ')})`)
+    throw new Error(`ヘッダ行が不正です(${TASK_HEADER.join(', ')})`)
   }
   const tasks: Task[] = []
-  lines.slice(1).forEach((line, i) => {
+  mainLines.slice(1).forEach((line, i) => {
     if (!line.trim()) return
     const [id, name, category, start, end, color, countdown, oneRow, showDate] = line.split('\t')
     const task: Task = {
@@ -188,12 +236,100 @@ export function tsvToTasks(tsv: string): Task[] {
       countdown: countdown === '1',
       oneRow: oneRow === '1',
       showDate: showDate === '1',
+      subtasks: [],
     }
     const err = !id ? 'idが空です' : validateTask(task)
     if (err) throw new Error(`${i + 2}行目: ${err}`)
     tasks.push(task)
   })
+  if (newFormat) {
+    const byTask = parseSubtaskSections(lines.slice(markerIdx + 1), markerIdx)
+    const knownIds = new Set(tasks.map(t => t.id))
+    for (const taskId of byTask.keys()) {
+      if (!knownIds.has(taskId)) throw new Error(`サブタスクセクションのtaskIdが不正です(${taskId})`)
+    }
+    for (const t of tasks) {
+      t.subtasks = byTask.get(t.id) ?? []
+      const err = invalidSubtaskMatricesError(t.subtasks)
+      if (err) throw new Error(`${t.id}行目(サブタスク): ${err}`)
+    }
+    return tasks
+  }
+  // 旧形式: subtasks JSON 列を読み込む
+  const idxById = new Map(tasks.map((t, i) => [t.id, i]))
+  mainLines.slice(1).forEach((line, i) => {
+    if (!line.trim()) return
+    const parts = line.split('\t')
+    const idx = idxById.get(parts[0])
+    if (idx === undefined) return
+    try {
+      tasks[idx].subtasks = decodeSubtaskMatrices(parts[9])
+    } catch (e) {
+      throw new Error(`${i + 2}行目: ${(e as Error).message}`)
+    }
+  })
+  // 旧形式はサブタスクを割り当て終わってから検証し直す
+  for (const t of tasks) {
+    const err = invalidSubtaskMatricesError(t.subtasks)
+    if (err) throw new Error(`${t.id}行目(サブタスク): ${err}`)
+  }
   return tasks
+}
+
+function lineEntries(lines: string[], markerIdx: number, offset = 0) {
+  // {line, num} の配列(num はファイル上の1始まり行番号)
+  return lines.map((line, i) => ({ line, num: markerIdx + 2 + offset + i }))
+}
+
+function isSkippedSectionLine(line: string): boolean {
+  const t = line.trim()
+  return !t || t.startsWith('#') || t.startsWith('taskId')
+}
+
+function parseSubtaskSections(sectionLines: string[], markerIdx: number): Map<string, SubtaskMatrix[]> {
+  const cellsMarkerIdx = sectionLines.findIndex(l => l.trim().startsWith(CELL_SECTION_MARKER))
+  const lastIdx = cellsMarkerIdx < 0 ? sectionLines.length : cellsMarkerIdx
+  const axesPart = lineEntries(sectionLines.slice(0, lastIdx), markerIdx).filter(({ line }) => !isSkippedSectionLine(line))
+  const cellPart = lineEntries(cellsMarkerIdx < 0 ? [] : sectionLines.slice(cellsMarkerIdx + 1), markerIdx, cellsMarkerIdx < 0 ? 0 : cellsMarkerIdx + 1).filter(({ line }) => !isSkippedSectionLine(line))
+  const byTask = new Map<string, SubtaskMatrix[]>()
+  const matrixByKey = new Map<string, SubtaskMatrix>()
+  const getMat = (taskId: string, subtaskId: string): SubtaskMatrix => {
+    const key = `${taskId}:${subtaskId}`
+    let m = matrixByKey.get(key)
+    if (!m) {
+      m = { id: subtaskId, name: '', rows: [], cols: [], cells: {}, excluded: [] }
+      matrixByKey.set(key, m)
+      byTask.set(taskId, [...(byTask.get(taskId) ?? []), m])
+    }
+    return m
+  }
+  axesPart.forEach(({ line, num }) => {
+    const parts = line.split('\t')
+    if (parts.length < 4) throw new Error(`${num}行目: 行列の行が不正です`)
+    const [taskId, subtaskId, subtaskName, kind, axisId, axisName] = parts
+    if (!taskId || !subtaskId || !kind) throw new Error(`${num}行目: 行列の行が不正です`)
+    const m = getMat(taskId, subtaskId)
+    if (kind === 'matrix') m.name = clean(subtaskName ?? '')
+    else if (kind === 'row' || kind === 'col') {
+      if (!axisId) throw new Error(`${num}行目: 行/列のaxisIdが不正です`)
+      const axis = { id: axisId, name: clean(axisName ?? '') }
+      if (kind === 'row') m.rows.push(axis)
+      else m.cols.push(axis)
+    } else throw new Error(`${num}行目: 種別が不正です(${kind})`)
+  })
+  cellPart.forEach(({ line, num }) => {
+    const parts = line.split('\t')
+    if (parts.length < 6) throw new Error(`${num}行目: セル行が不正です`)
+    const [taskId, subtaskId, rowId, colId, progress, excludedFlag] = parts
+    const m = matrixByKey.get(`${taskId}:${subtaskId}`)
+    if (!m) throw new Error(`${num}行目: 存在しない行列です`)
+    if (!m.rows.some(r => r.id === rowId) || !m.cols.some(c => c.id === colId)) throw new Error(`${num}行目: 存在しない行/列です(${rowId}/${colId})`)
+    const p = progress === '' || progress === undefined ? NaN : Number(progress)
+    if (Number.isNaN(p)) throw new Error(`${num}行目: 進捗率が不正です`)
+    m.cells[`${rowId}/${colId}`] = normalizeProgress(p)
+    if (excludedFlag === '1') m.excluded = [...new Set([...(m.excluded ?? []), `${rowId}/${colId}`])]
+  })
+  return byTask
 }
 
 // 今日より前に終了したタスク(進行中・今日終了は含まない)
@@ -217,6 +353,143 @@ export function defaultRange(tasks: Task[], today: Date, includePast = false): {
   return { start, end }
 }
 
+// サブタスクの保存形式: セル内JSON(タブ/改行はJSONがエスケープするので安全)
+// 旧形式(列なし)は空配列扱い。不正なJSONはエラーにする。
+export const emptyMatrix = (): ProgressMatrix => ({ rows: [], cols: [], cells: {}, excluded: [] })
+
+const cellKey = (rowId: string, colId: string): string => `${rowId}/${colId}`
+
+// 進捗率は0-100に丸める
+export const normalizeProgress = (p: number): number => Math.max(0, Math.min(100, Math.round(Number(p) || 0)))
+
+const sanitizeMatrix = (m: Partial<ProgressMatrix>): ProgressMatrix => {
+  const rows = Array.isArray(m.rows) ? m.rows.map(sanitizeAxis) : []
+  const cols = Array.isArray(m.cols) ? m.cols.map(sanitizeAxis) : []
+  const cells: Record<string, number> = {}
+  const src = (m.cells ?? {}) as Record<string, unknown>
+  for (const [key, val] of Object.entries(src)) {
+    const [rowId, colId] = key.split('/')
+    if (!rows.some(r => r.id === rowId) || !cols.some(c => c.id === colId)) continue
+    cells[key] = normalizeProgress(Number(val))
+  }
+  const excluded = Array.isArray(m.excluded) ? m.excluded.filter(k => typeof k === 'string').filter(k => {
+    const [rowId, colId] = k.split('/')
+    return rows.some(r => r.id === rowId) && cols.some(c => c.id === colId)
+  }) : []
+  return { rows, cols, cells, excluded: [...new Set(excluded)] }
+}
+
+const sanitizeAxis = (a: Partial<MatrixAxis>): MatrixAxis => ({ id: String(a.id ?? ''), name: String(a.name ?? '') })
+
+// 空の行列(単一のサブタスク)
+export const emptySubtaskMatrix = (): SubtaskMatrix => ({ id: crypto.randomUUID(), name: '', rows: [], cols: [], cells: {} })
+
+// 旧形式(サブタスク配列)は1列「進捗率」の行列に変換して読み込む
+const migrateLegacySubtasks = (arr: unknown[]): ProgressMatrix => {
+  const rows = arr.map((s, i) => {
+    const r = s as Partial<{ id: string; name: string }>
+    return { id: String(r.id ?? `row${i}`), name: String(r.name ?? '') }
+  })
+  const cols = [{ id: '__progress__', name: '進捗率' }]
+  const cells: Record<string, number> = {}
+  arr.forEach((s, i) => {
+    cells[cellKey(rows[i].id, cols[0].id)] = normalizeProgress(Number((s as { progress?: unknown }).progress))
+  })
+  return { rows, cols, cells }
+}
+
+const sanitizeSubtaskMatrix = (m: Partial<SubtaskMatrix>): SubtaskMatrix => ({
+  id: String(m.id ?? ''),
+  name: String(m.name ?? ''),
+  ...sanitizeMatrix(m),
+})
+
+function decodeSubtaskMatrices(raw: string | undefined): SubtaskMatrix[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    // 旧形式: サブタスク配列(名前・進捗率のみ)→ 1つの行列に変換
+    if (Array.isArray(parsed) && parsed.some(e => typeof (e as { progress?: unknown }).progress !== 'undefined')) {
+      const m = migrateLegacySubtasks(parsed as unknown[])
+      return [sanitizeSubtaskMatrix({ id: crypto.randomUUID(), name: '', ...m })]
+    }
+    if (Array.isArray(parsed)) {
+      return parsed.map(e => sanitizeSubtaskMatrix(e as Partial<SubtaskMatrix>)).filter(s => s.rows.length || s.cols.length || s.name.trim())
+    }
+    if (parsed === null || typeof parsed !== 'object') throw new Error('行列が不正です')
+    // 単一行列形式(旧2段目)は1件だけの配列にする
+    return [sanitizeSubtaskMatrix(parsed as Partial<SubtaskMatrix>)]
+  } catch {
+    throw new Error('サブタスクの形式が不正です')
+  }
+}
+
+export const getCell = (m: ProgressMatrix, rowId: string, colId: string): number => m.cells[cellKey(rowId, colId)] ?? 0
+export const isCellExcluded = (m: ProgressMatrix, rowId: string, colId: string): boolean =>
+  (m.excluded ?? []).includes(cellKey(rowId, colId))
+// セルを除外/復元する(値は保持する)
+export const toggleCellExcluded = (m: ProgressMatrix, rowId: string, colId: string): ProgressMatrix => {
+  const key = cellKey(rowId, colId)
+  const excluded = (m.excluded ?? []).includes(key) ? (m.excluded ?? []).filter(k => k !== key) : [...(m.excluded ?? []), key]
+  return { ...m, excluded }
+}
+
+// 集計: 行ごとの平均・列ごとの平均・全体平均(進捗率は0-100の数値)
+export interface MatrixAverages {
+  rowAvg: Record<string, number>
+  colAvg: Record<string, number>
+  grand: number
+}
+
+export function matrixAverages(matrix: ProgressMatrix): MatrixAverages {
+  const m = matrix ?? emptyMatrix()
+  const excluded = new Set(m.excluded ?? [])
+  const included = (r: MatrixAxis, c: MatrixAxis) => !excluded.has(cellKey(r.id, c.id))
+  const rowAvg: Record<string, number> = {}
+  const colAvg: Record<string, number> = {}
+  for (const row of m.rows) {
+    const vals = m.cols.filter(c => included(row, c)).map(c => getCell(m, row.id, c.id))
+    rowAvg[row.id] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0
+  }
+  for (const col of m.cols) {
+    const vals = m.rows.filter(r => included(r, col)).map(r => getCell(m, r.id, col.id))
+    colAvg[col.id] = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0
+  }
+  const all = m.rows.flatMap(r => m.cols.filter(c => included(r, c)).map(c => getCell(m, r.id, c.id)))
+  const grand = all.length ? all.reduce((a, b) => a + b, 0) / all.length : 0
+  return { rowAvg, colAvg, grand }
+}
+export const setCell = (m: ProgressMatrix, rowId: string, colId: string, p: number): ProgressMatrix => ({
+  ...m,
+  cells: { ...m.cells, [cellKey(rowId, colId)]: normalizeProgress(p) },
+})
+
+// 完了率: 100%セル数 / 総セル数(0セルなら0)
+export function matrixCompletion(matrix: ProgressMatrix): { done: number; total: number; rate: number } {
+  const m = matrix ?? emptyMatrix()
+  const excluded = new Set(m.excluded ?? [])
+  let total = 0
+  let done = 0
+  for (const row of m.rows) {
+    for (const col of m.cols) {
+      if (excluded.has(cellKey(row.id, col.id))) continue
+      total++
+      if (getCell(m, row.id, col.id) >= 100) done++
+    }
+  }
+  return { done, total, rate: total === 0 ? 0 : Math.round((done / total) * 100) }
+}
+
+export const isCellDone = (p: number): boolean => p >= 100
+
+export const invalidSubtaskMatricesError = (subtasks: SubtaskMatrix[]): string | null => {
+  for (const m of subtasks) {
+    if ((m.rows ?? []).some(r => !r.name.trim())) return 'サブタスク行の名前を入力してください'
+    if ((m.cols ?? []).some(c => !c.name.trim())) return '列の名前を入力してください'
+  }
+  return null
+}
+
 export const STORAGE_KEY = 'sched.tasks.v1'
 
 export function loadTasks(): Task[] {
@@ -225,7 +498,7 @@ export function loadTasks(): Task[] {
     // 旧版のカテゴリ単位「1行表示」設定は、所属タスクのoneRowへ引き継ぐ
     const legacy = loadLegacyOneRowCategories()
     return raw
-      ? (JSON.parse(raw) as Partial<Task>[]).map(t => ({ ...t, countdown: !!t.countdown, oneRow: t.oneRow ?? legacy.has((t.category ?? '').trim()), showDate: !!t.showDate }) as Task)
+      ? (JSON.parse(raw) as (Partial<Task> & { subtasks?: unknown; matrix?: unknown })[]).map(t => ({ ...t, countdown: !!t.countdown, oneRow: t.oneRow ?? legacy.has((t.category ?? '').trim()), showDate: !!t.showDate, subtasks: decodeSubtaskMatrices(JSON.stringify(t.subtasks ?? (t.matrix ? [t.matrix] : []))) }) as Task)
       : []
   } catch {
     return []

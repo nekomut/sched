@@ -37,6 +37,7 @@ const t = (o: Partial<Task> = {}): Task => ({
   countdown: false,
   oneRow: false,
   showDate: false,
+  subtasks: [],
   ...o,
 })
 
@@ -351,5 +352,140 @@ describe('日時を表示オプション', () => {
     expect(tsvToTasks(tsv)).toEqual(tasks)
     const v8 = 'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\na\tx\t開発\t2026-12-10\t2026-12-12\t#fff\t1\t1'
     expect(tsvToTasks(v8)[0]).toMatchObject({ oneRow: true, showDate: false })
+  })
+})
+
+describe('サブタスク(行列データ)', () => {
+  it('完了率は100%セル数/総セル数(除外セルは除く)', async () => {
+    const { matrixCompletion } = await import('./tasks')
+    const m = {
+      id: 'm1', name: '',
+      rows: [{ id: 'r1', name: '行1' }, { id: 'r2', name: '行2' }],
+      cols: [{ id: 'c1', name: '列1' }, { id: 'c2', name: '列2' }],
+      cells: { 'r1/c1': 100, 'r1/c2': 50, 'r2/c1': 100, 'r2/c2': 0 },
+      excluded: [],
+    }
+    expect(matrixCompletion(m)).toEqual({ done: 2, total: 4, rate: 50 })
+  })
+  it('行平均・列平均・全体平均を計算する', async () => {
+    const { matrixAverages } = await import('./tasks')
+    const m = {
+      id: 'm1', name: '',
+      rows: [{ id: 'r1', name: '行1' }, { id: 'r2', name: '行2' }],
+      cols: [{ id: 'c1', name: '列1' }, { id: 'c2', name: '列2' }],
+      cells: { 'r1/c1': 10, 'r1/c2': 10, 'r2/c1': 20, 'r2/c2': 10 },
+      excluded: [],
+    }
+    expect(matrixAverages(m)).toEqual({ rowAvg: { r1: 10, r2: 15 }, colAvg: { c1: 15, c2: 10 }, grand: 12.5 })
+  })
+  it('除外セルは集計・完了率から外れる', async () => {
+    const { matrixCompletion, matrixAverages, toggleCellExcluded } = await import('./tasks')
+    const m = {
+      id: 'm1', name: '',
+      rows: [{ id: 'r1', name: '行1' }, { id: 'r2', name: '行2' }],
+      cols: [{ id: 'c1', name: '列1' }, { id: 'c2', name: '列2' }],
+      cells: { 'r1/c1': 10, 'r1/c2': 10, 'r2/c1': 100, 'r2/c2': 20 },
+      excluded: [],
+    }
+    const excluded = toggleCellExcluded(m, 'r2', 'c1')
+    expect(excluded.excluded).toEqual(['r2/c1'])
+    expect(matrixCompletion(excluded)).toEqual({ done: 0, total: 3, rate: 0 })
+    expect(matrixAverages(excluded).grand).toBeCloseTo(40 / 3)
+    const restored = toggleCellExcluded(excluded, 'r2', 'c1')
+    expect(restored.excluded).toEqual([])
+  })
+  it('行/列の名前が空ならエラー', async () => {
+    const { invalidSubtaskMatricesError, validateTask } = await import('./tasks')
+    const base = { id: 'm1', name: '', rows: [], cols: [], cells: {}, excluded: [] }
+    expect(invalidSubtaskMatricesError([{ ...base, rows: [{ id: 'r1', name: ' ' }] }])).toMatch(/行/)
+    expect(invalidSubtaskMatricesError([{ ...base, cols: [{ id: 'c1', name: '' }] }])).toMatch(/列/)
+    expect(validateTask(t({ subtasks: [{ ...base, rows: [{ id: 'r1', name: ' ' }] }] }))).toMatch(/行/)
+    expect(validateTask(t({ subtasks: [{ ...base, name: 'x' }] }))).toBeNull()
+  })
+  it('行列をTSVに往復できる', () => {
+    const tasks = [t({ subtasks: [{
+      id: 'm1',
+      name: '設計フェーズ',
+      rows: [{ id: 'r1', name: '設計' }, { id: 'r2', name: '実装' }],
+      cols: [{ id: 'c1', name: 'フェーズ1' }],
+      cells: { 'r1/c1': 60, 'r2/c1': 100 },
+      excluded: [],
+    }] })]
+    expect(tsvToTasks(tasksToTsv(tasks))).toEqual(tasks)
+  })
+  it('複数の名前付き行列・除外セルを含むTSVを往復できる', () => {
+    const tasks = [t({ subtasks: [
+      { id: 'm1', name: '設計フェーズ', rows: [{ id: 'r1', name: '設計' }, { id: 'r2', name: '実装' }], cols: [{ id: 'c1', name: '確認' }], cells: { 'r1/c1': 60, 'r2/c1': 100 }, excluded: ['r1/c1'] },
+      { id: 'm2', name: 'テストフェーズ', rows: [{ id: 'r1', name: '単体' }], cols: [{ id: 'c1', name: '結果' }], cells: { 'r1/c1': 0 }, excluded: [] },
+    ] })]
+    expect(tsvToTasks(tasksToTsv(tasks))).toEqual(tasks)
+  })
+  it('旧形式(サブタスク配列JSON列)は1列「進捗率」の行列に変換して読み込める', () => {
+    const v10 = 'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate\tsubtasks\na\tx\t\t2026-12-10\t2026-12-12\t#fff\t1\t1\t1\t[{"id":"s1","name":"設計","category":"開発","progress":60}]'
+    expect(tsvToTasks(v10)[0].subtasks).toEqual([{
+      id: expect.any(String),
+      name: '',
+      rows: [{ id: 's1', name: '設計' }],
+      cols: [{ id: '__progress__', name: '進捗率' }],
+      cells: { 's1/__progress__': 60 },
+      excluded: [],
+    }])
+  })
+  it('旧形式(単一行列JSON列)も読み込める', () => {
+    const v10 = 'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate\tsubtasks\na\tx\t\t2026-12-10\t2026-12-12\t#fff\t1\t1\t1\t{"id":"m1","name":"設計","rows":[{"id":"r1","name":"設計"}],"cols":[{"id":"c1","name":"確認"}],"cells":{"r1/c1":100}}'
+    expect(tsvToTasks(v10)[0].subtasks).toEqual([{
+      id: 'm1',
+      name: '設計',
+      rows: [{ id: 'r1', name: '設計' }],
+      cols: [{ id: 'c1', name: '確認' }],
+      cells: { 'r1/c1': 100 },
+      excluded: [],
+    }])
+  })
+  it('新しいTSV形式(セクション形式)は行列を読み込める', () => {
+    const tsv = [
+      'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate',
+      't1\tタスク\t\t2026-12-10\t2026-12-12\t#3b82f6\t0\t0\t0',
+      '',
+      '# subtasks',
+      'taskId\tsubtaskId\tsubtaskName\tkind\taxisId\taxisName',
+      't1\tm1\t設計フェーズ\tmatrix\t\t',
+      't1\tm1\t設計フェーズ\trow\tr1\t設計',
+      't1\tm1\t設計フェーズ\tcol\tc1\t確認',
+      't1\tm1\t設計フェーズ\tcol\tc2\tテスト',
+      '',
+      '# subtask-cells',
+      'taskId\tsubtaskId\trowId\tcolId\tprogress\texcluded',
+      't1\tm1\tr1\tc1\t60\t0',
+      't1\tm1\tr1\tc2\t100\t1',
+    ].join('\n')
+    const [task] = tsvToTasks(tsv)
+    expect(task.subtasks).toEqual([{
+      id: 'm1',
+      name: '設計フェーズ',
+      rows: [{ id: 'r1', name: '設計' }],
+      cols: [{ id: 'c1', name: '確認' }, { id: 'c2', name: 'テスト' }],
+      cells: { 'r1/c1': 60, 'r1/c2': 100 },
+      excluded: ['r1/c2'],
+    }])
+  })
+  it('subtaskエラーは行番号付きで投げる', () => {
+    const tsv = [
+      'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate',
+      't1\tタスク\t\t2026-12-10\t2026-12-12\t#3b82f6\t0\t0\t0',
+      '',
+      '# subtasks',
+      'taskId\tsubtaskId\tsubtaskName\tkind\taxisId\taxisName',
+      't1\tm1\t\tmatrix\t\t',
+      't1\tm1\t\trow\tr1\t',  // 名前が空
+      '',
+      '# subtask-cells',
+      'taskId\tsubtaskId\trowId\tcolId\tprogress\texcluded',
+    ].join('\n')
+    expect(() => tsvToTasks(tsv)).toThrow(/サブタスク/)
+  })
+  it('壊れたサブタスク列(旧形式)はエラー', () => {
+    const v10 = 'id\tname\tcategory\tstart\tend\tcolor\tcountdown\toneRow\tshowDate\tsubtasks\na\tx\t\t2026-12-10\t2026-12-12\t#fff\t1\t1\t1\tnot-json'
+    expect(() => tsvToTasks(v10)).toThrow(/サブタスク/)
   })
 })

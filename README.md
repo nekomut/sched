@@ -52,6 +52,11 @@ npm run build    # 型チェック + ビルド
 
 ガントの下に一覧を表示します（名前、分類、開始、終了、期間、残り）。行をクリックすると編集できます。
 
+### サブタスク(行列)
+
+タスクは複数のサブタスク(行列)を持てます。各サブタスクは名前を持ち、行と列はそれぞれ名前を持ち、各セルに進捗率(0-100%)を直接入力します。
+完了率は「100%セル数 / 総セル数」で表示します。一覧では行ヘッダー(行名)と列ヘッダー(列名)でラベル付けし、セルに進捗率(100%は緑の✔️)、行平均・列平均・全体平均(一番右下・太字)を表示します。行列表の見出し(サブタスク名)をクリックすると行列の表示・非表示を切り替えます。
+
 ## 保存と復元
 
 - 変更は自動で localStorage（`sched.tasks.v1`）に保存されます。
@@ -60,11 +65,31 @@ npm run build    # 型チェック + ビルド
 TSV の列:
 
 ```
-id	name	category	start	end	color	countdown	oneRow
+id	name	category	start	end	color	countdown	oneRow	showDate
 ```
 
-- `start` / `end` は日付または日時、`countdown` / `oneRow` は `1` / `0` です。
-- 後ろの列がない旧形式（6列・7列）も読み込めます（欠けた列は `0` 扱い）。
+- `start` / `end` は日付または日時、`countdown` / `oneRow` / `showDate` は `1` / `0` です。
+- サブタスクは、メインのタスクテーブルの後に2つのセクションとして TSV で保存します(名前には改行・タブを使えません)。
+
+```
+# mainテーブル(9列)
+...
+
+# subtasks
+taskId	subtaskId	subtaskName	kind	axisId	axisName
+```
+
+- `kind` は `matrix`(行列のヘッダー行)、`row`(行の軸)、`col`(列の軸)。軸はこの順序が行/列の順になります。
+- `subtaskName` は「matrix」の行ではサブタスク名、軸行では同じサブタスク名を繰り返し書きます。
+
+```
+# subtask-cells
+taskId	subtaskId	rowId	colId	progress	excluded
+```
+
+- `progress` は `0`〜`100`、`excluded` は `1`(除外)/`0`(通常)。行列の各セルを 1 行ずつ書きます。
+- 後ろの列がない旧形式（6列〜9列）も読み込めます（欠けた列は `0`/空扱い）。
+- 旧形式の `subtasks` JSON 列（行列配列・旧形式配列・単一行列オブジェクト）も読み込めます。
 
 ## ディレクトリ
 

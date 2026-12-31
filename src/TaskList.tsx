@@ -1,5 +1,68 @@
-import { useRef } from 'react'
-import { countdownLabel, isPastTask, formatTaskDateTime, sortTasks, durationLabel, type Task } from './lib/tasks'
+import { Fragment, useRef, useState } from 'react'
+import { countdownLabel, isPastTask, formatTaskDateTime, sortTasks, durationLabel, getCell, isCellDone, isCellExcluded, matrixCompletion, matrixAverages, type SubtaskMatrix, type Task } from './lib/tasks'
+
+function MatrixBlock({ subtask, index }: { subtask: SubtaskMatrix; index: number }) {
+  const [open, setOpen] = useState(true)
+  const m = subtask
+  const { done, total, rate } = matrixCompletion(m)
+  const singleRow = m.rows.length === 1
+  const { rowAvg, colAvg, grand } = matrixAverages(m)
+  const fmt = (n: number) => n.toFixed(2)
+  const rowIncludedCount = (mm: SubtaskMatrix, id: string) => mm.cols.filter(c => !isCellExcluded(mm, id, c.id)).length
+  const colIncludedCount = (mm: SubtaskMatrix, id: string) => mm.rows.filter(r => !isCellExcluded(mm, r.id, id)).length
+  const grandIncluded = (mm: SubtaskMatrix) => mm.rows.reduce((n, r) => n + rowIncludedCount(mm, r.id), 0)
+  return (
+    <tr key={m.id} className="border-t border-gray-100 bg-gray-50/60">
+      <td colSpan={6} className="px-2 py-1.5">
+        <button
+          type="button"
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          className="flex items-center gap-2 text-[11px] font-semibold text-gray-700 hover:underline"
+        >
+          <span aria-hidden="true" className="text-[9px] text-gray-500">{open ? '▼' : '▶'}</span>
+          {m.name.trim() || `サブタスク ${index + 1}`}
+          <span className="font-normal text-gray-500">{done}/{total} 完了({rate}%)</span>
+        </button>
+        {open && (m.rows.length > 0 || m.cols.length > 0) && (
+        <table className="mt-1 w-full text-[11px] border border-gray-200 rounded overflow-hidden text-right">
+          <thead>
+            <tr className="bg-gray-100 text-gray-600">
+              <th className="px-1 py-0.5 whitespace-nowrap" aria-label="行" />
+              {m.cols.map(c => <th key={c.id} className="px-1 py-0.5 font-semibold whitespace-nowrap text-right">{c.name}</th>)}
+              <th className="px-1 py-0.5 font-semibold whitespace-nowrap text-right">%</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!singleRow && m.rows.map(row => (
+              <tr key={row.id} className="border-t border-gray-100">
+                <th scope="row" className="text-left px-1 py-0.5 font-semibold whitespace-nowrap bg-gray-100 text-gray-600">{row.name}</th>
+                {m.cols.map(col => {
+                  const excluded = isCellExcluded(m, row.id, col.id)
+                  const p = getCell(m, row.id, col.id)
+                  return (
+                    <td key={col.id} className="px-1 py-0.5">
+                      {excluded ? <span className="text-gray-400">-</span> : <span className={`tabular-nums ${isCellDone(p) ? 'text-green-600 font-bold' : 'text-black'}`}>{p}%</span>}
+                    </td>
+                  )
+                })}
+                <td className={`px-1 py-0.5 tabular-nums ${rowIncludedCount(m, row.id) > 0 && (rowAvg[row.id] ?? 0) >= 100 ? 'text-green-600 font-bold' : 'text-black'}`}>{rowIncludedCount(m, row.id) === 0 ? '-' : `${fmt(rowAvg[row.id] ?? 0)}%`}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-gray-200 bg-gray-100">
+              <th scope="row" className="text-left px-1 py-0.5 text-gray-600">%</th>
+              {m.cols.map(col => (
+                <td key={col.id} className={`px-1 py-0.5 tabular-nums ${colIncludedCount(m, col.id) > 0 && (colAvg[col.id] ?? 0) >= 100 ? 'text-green-600 font-bold' : 'text-black'}`}>{colIncludedCount(m, col.id) === 0 ? '-' : `${fmt(colAvg[col.id] ?? 0)}%`}</td>
+              ))}
+              <td className={`px-1 py-0.5 font-bold tabular-nums ${grandIncluded(m) > 0 && grand >= 100 ? 'text-green-600' : 'text-black'}`}>{grandIncluded(m) === 0 ? '-' : `${fmt(grand)}%`}</td>
+            </tr>
+          </tbody>
+        </table>
+        )}
+      </td>
+    </tr>
+  )
+}
 
 interface Props {
   tasks: Task[]
@@ -61,7 +124,8 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
               </tr>
             )}
             {sortTasks(tasks).map(t => (
-              <tr key={t.id} onClick={() => onSelect(t)} className={`border-t border-gray-100 cursor-pointer hover:bg-gray-50${isPastTask(t, now) ? ' opacity-40' : ''}`}>
+              <Fragment key={t.id}>
+              <tr onClick={() => onSelect(t)} className={`border-t border-gray-100 cursor-pointer hover:bg-gray-50${isPastTask(t, now) ? ' opacity-40' : ''}`}>
                 <td className="px-1 py-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1 align-middle" style={{ backgroundColor: t.color }} />
                   {t.name}
@@ -82,6 +146,8 @@ export default function TaskList({ tasks, now, onSelect, onAdd, onExport, onImpo
                 <td className="px-1 py-1 text-right whitespace-nowrap text-[11px] text-gray-600">{durationLabel(t)}</td>
                 <td className="px-1 py-1 text-right whitespace-nowrap text-[11px] font-semibold text-amber-600">{countdownLabel(t, now)}</td>
               </tr>
+              {(t.subtasks ?? []).map((st, i) => <MatrixBlock key={st.id} subtask={st} index={i} />)}
+              </Fragment>
             ))}
           </tbody>
         </table>

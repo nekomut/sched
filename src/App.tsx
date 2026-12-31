@@ -29,6 +29,7 @@ const newTask = (today: Date): Task => ({
   countdown: false,
   oneRow: false,
   showDate: false,
+  subtasks: [],
 })
 
 export default function App() {
